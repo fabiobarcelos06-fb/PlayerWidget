@@ -1,0 +1,60 @@
+package com.playerwidget
+
+import android.content.Context
+import android.graphics.Color
+
+/** Aparência do widget. Transparências vão de 0 (opaco) a 100 (invisível). */
+data class WidgetStyle(
+    val bgColor: Int = 0xFF101418.toInt(),
+    val bgTransparency: Int = 15,
+    val buttonColor: Int = 0xFF26313B.toInt(),
+    val buttonTransparency: Int = 0,
+    val accentColor: Int = 0xFF3D7BFF.toInt(),
+    val iconColor: Int = Color.WHITE,
+    val iconTransparency: Int = 0,
+    val textColor: Int = Color.WHITE,
+    val buttonScale: Int = 100,      // 50..130 %
+    val cornerRadius: Int = 18,      // 0..50 %
+    val showArt: Boolean = true,
+    val showAlbum: Boolean = false
+)
+
+object StyleStore {
+    private const val PREFS = "widget_style"
+
+    fun load(ctx: Context): WidgetStyle {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val d = WidgetStyle()
+        return WidgetStyle(
+            bgColor = p.getInt("bgColor", d.bgColor),
+            bgTransparency = p.getInt("bgTransparency", d.bgTransparency),
+            buttonColor = p.getInt("buttonColor", d.buttonColor),
+            buttonTransparency = p.getInt("buttonTransparency", d.buttonTransparency),
+            accentColor = p.getInt("accentColor", d.accentColor),
+            iconColor = p.getInt("iconColor", d.iconColor),
+            iconTransparency = p.getInt("iconTransparency", d.iconTransparency),
+            textColor = p.getInt("textColor", d.textColor),
+            buttonScale = p.getInt("buttonScale", d.buttonScale),
+            cornerRadius = p.getInt("cornerRadius", d.cornerRadius),
+            showArt = p.getBoolean("showArt", d.showArt),
+            showAlbum = p.getBoolean("showAlbum", d.showAlbum)
+        )
+    }
+
+    fun save(ctx: Context, s: WidgetStyle) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt("bgColor", s.bgColor)
+            .putInt("bgTransparency", s.bgTransparency)
+            .putInt("buttonColor", s.buttonColor)
+            .putInt("buttonTransparency", s.buttonTransparency)
+            .putInt("accentColor", s.accentColor)
+            .putInt("iconColor", s.iconColor)
+            .putInt("iconTransparency", s.iconTransparency)
+            .putInt("textColor", s.textColor)
+            .putInt("buttonScale", s.buttonScale)
+            .putInt("cornerRadius", s.cornerRadius)
+            .putBoolean("showArt", s.showArt)
+            .putBoolean("showAlbum", s.showAlbum)
+            .apply()
+    }
+}

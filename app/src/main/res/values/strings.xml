@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Player Widget</string>
+    <string name="settings_title">Configurações do Player</string>
+    <string name="widget_name">Player de Mídia</string>
+    <string name="widget_description">Controle a música tocando e veja título e artista</string>
+    <string name="listener_name">Player Widget (informações da música)</string>
+    <string name="cd_info">Música tocando</string>
+    <string name="cd_settings">Configurações</string>
+    <string name="cd_vol_down">Diminuir volume</string>
+    <string name="cd_prev">Faixa anterior</string>
+    <string name="cd_play">Reproduzir ou pausar</string>
+    <string name="cd_next">Próxima faixa</string>
+    <string name="cd_vol_up">Aumentar volume</string>
+    <color name="ic_bg">#101418</color>
+</resources>
