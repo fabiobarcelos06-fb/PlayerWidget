@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 
 class PlayerWidgetProvider : AppWidgetProvider() {
@@ -38,11 +40,23 @@ class PlayerWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             WidgetUpdater.ACTION_VOL_DOWN -> MediaActions.volume(context, up = false)
-            WidgetUpdater.ACTION_PREV -> MediaActions.previous(context)
-            WidgetUpdater.ACTION_PLAY_PAUSE -> MediaActions.playPause(context)
-            WidgetUpdater.ACTION_NEXT -> MediaActions.next(context)
             WidgetUpdater.ACTION_VOL_UP -> MediaActions.volume(context, up = true)
+            WidgetUpdater.ACTION_PREV -> { MediaActions.previous(context); refreshSoon(context) }
+            WidgetUpdater.ACTION_PLAY_PAUSE -> { MediaActions.playPause(context); refreshSoon(context) }
+            WidgetUpdater.ACTION_NEXT -> { MediaActions.next(context); refreshSoon(context) }
             else -> super.onReceive(context, intent)
         }
+    }
+
+    /** Redesenha logo após o toque, para o ícone de play/pausa acompanhar mesmo sem sessão de mídia. */
+    private fun refreshSoon(context: Context) {
+        val app = context.applicationContext
+        val pending = goAsync()
+        val h = Handler(Looper.getMainLooper())
+        h.postDelayed({ WidgetUpdater.updateAll(app) }, 400)
+        h.postDelayed({
+            WidgetUpdater.updateAll(app)
+            pending.finish()
+        }, 1200)
     }
 }

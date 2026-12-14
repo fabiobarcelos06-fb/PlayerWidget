@@ -3,6 +3,7 @@ package com.playerwidget
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.session.MediaController
 import android.provider.Settings
 
@@ -23,11 +24,33 @@ object MediaHub {
     @Volatile var nowPlaying: NowPlaying = NowPlaying()
     @Volatile var controller: MediaController? = null
 
+    /** true enquanto o MediaListenerService está ligado pelo sistema. */
+    @Volatile var listenerConnected: Boolean = false
+
+    /** Texto de diagnóstico exibido nas configurações. */
+    @Volatile var debugInfo: String = ""
+
     fun hasNotificationAccess(context: Context): Boolean {
         val enabled = Settings.Secure.getString(
             context.contentResolver, "enabled_notification_listeners"
         ) ?: return false
         val me = ComponentName(context, MediaListenerService::class.java)
         return enabled.split(":").any { ComponentName.unflattenFromString(it) == me }
+    }
+
+    /** Há algum áudio de música tocando no aparelho (de qualquer app)? */
+    fun isMusicActive(context: Context): Boolean = try {
+        (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * O que o widget deve mostrar. Se nenhum player informar o estado pela sessão
+     * de mídia, usa "tem música tocando no aparelho?" para o ícone de play/pausa.
+     */
+    fun displayState(context: Context): NowPlaying {
+        val np = nowPlaying
+        return if (controller == null) np.copy(isPlaying = np.isPlaying || isMusicActive(context)) else np
     }
 }

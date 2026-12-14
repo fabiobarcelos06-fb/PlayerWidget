@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.widget.RemoteViews
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -29,16 +32,26 @@ object WidgetUpdater {
 
     fun update(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         val st = StyleStore.load(ctx)
-        val np = MediaHub.nowPlaying
+        val np = MediaHub.displayState(ctx)
         val status = if (MediaHub.hasNotificationAccess(ctx)) WidgetStatus.OK else WidgetStatus.NO_ACCESS
+        val d = ctx.resources.displayMetrics.density
+        val ox = (st.offsetX * d).roundToInt()
+        val oy = (st.offsetY * d).roundToInt()
+        val pad = intArrayOf(max(ox, 0), max(oy, 0), max(-ox, 0), max(-oy, 0))
         for (id in ids) {
-            val (w, h) = sizePx(ctx, mgr, id)
+            val (fullW, fullH) = sizePx(ctx, mgr, id)
+            // Ajuste de posição: o conteúdo encolhe e anda dentro da área do widget
+            val cw = (fullW - abs(ox)).coerceAtLeast(50)
+            val ch = (fullH - abs(oy)).coerceAtLeast(30)
+            val k = min(1f, sqrt(MAX_PIXELS / (cw.toFloat() * ch)))
+            val w = (cw * k).roundToInt().coerceAtLeast(50)
+            val h = (ch * k).roundToInt().coerceAtLeast(30)
             try {
-                mgr.updateAppWidget(id, build(ctx, w, h, st, np, status))
+                mgr.updateAppWidget(id, build(ctx, w, h, st, np, status, pad))
             } catch (_: Exception) {
                 // Imagem grande demais para este aparelho: tenta com metade da resolução
                 try {
-                    mgr.updateAppWidget(id, build(ctx, w / 2, h / 2, st, np, status))
+                    mgr.updateAppWidget(id, build(ctx, w / 2, h / 2, st, np, status, pad))
                 } catch (_: Exception) {
                 }
             }
@@ -47,9 +60,10 @@ object WidgetUpdater {
 
     private fun build(
         ctx: Context, w: Int, h: Int,
-        st: WidgetStyle, np: NowPlaying, status: WidgetStatus
+        st: WidgetStyle, np: NowPlaying, status: WidgetStatus, pad: IntArray
     ): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.widget_player)
+        rv.setViewPadding(R.id.widget_root, pad[0], pad[1], pad[2], pad[3])
         rv.setImageViewBitmap(R.id.widget_canvas, WidgetRenderer.render(w, h, st, np, status))
         rv.setOnClickPendingIntent(R.id.btn_vol_down, broadcast(ctx, ACTION_VOL_DOWN, 1))
         rv.setOnClickPendingIntent(R.id.btn_prev, broadcast(ctx, ACTION_PREV, 2))
@@ -73,15 +87,7 @@ object WidgetUpdater {
         if (hDp <= 0) hDp = 130
 
         val d = ctx.resources.displayMetrics.density
-        var w = wDp * d
-        var h = hDp * d
-        val px = w * h
-        if (px > MAX_PIXELS) {
-            val k = sqrt(MAX_PIXELS / px)
-            w *= k
-            h *= k
-        }
-        return Pair(w.roundToInt().coerceAtLeast(50), h.roundToInt().coerceAtLeast(30))
+        return Pair((wDp * d).roundToInt().coerceAtLeast(50), (hDp * d).roundToInt().coerceAtLeast(30))
     }
 
     private fun broadcast(ctx: Context, action: String, code: Int): PendingIntent {

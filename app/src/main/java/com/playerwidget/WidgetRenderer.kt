@@ -125,6 +125,7 @@ object WidgetRenderer {
         val (line1, line2) = when {
             status == WidgetStatus.NO_ACCESS && !np.hasMedia ->
                 "Toque na engrenagem" to "e libere o acesso às notificações"
+            !np.hasMedia && np.isPlaying -> "Tocando" to "Este player não informa o nome da faixa"
             !np.hasMedia -> "Nada tocando" to "Abra um player de música"
             else -> (np.title ?: "Sem título") to (np.artist ?: "Artista desconhecido")
         }

@@ -2,6 +2,7 @@ package com.playerwidget
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
@@ -20,6 +21,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import kotlin.math.min
 
 /** Tela aberta pela engrenagem do widget (ou pelo ícone do app). */
@@ -28,6 +30,7 @@ class SettingsActivity : Activity() {
     private lateinit var st: WidgetStyle
     private lateinit var preview: ImageView
     private lateinit var accessText: TextView
+    private lateinit var diagText: TextView
 
     private val palette = intArrayOf(
         0xFF000000.toInt(), 0xFF101418.toInt(), 0xFF26313B.toInt(), 0xFF455A64.toInt(),
@@ -81,9 +84,20 @@ class SettingsActivity : Activity() {
         }
         root.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)))
 
+        root.addView(Button(this).apply {
+            text = "Adicionar widget à tela inicial"
+            setOnClickListener { pinWidget() }
+        })
+
         root.addView(header("Informações da música"))
         accessText = TextView(this).apply { textSize = 14f }
         root.addView(accessText)
+        diagText = TextView(this).apply {
+            textSize = 12f
+            setTextColor(0xFFAAB4BE.toInt())
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        root.addView(diagText)
         root.addView(Button(this).apply {
             text = "Abrir acesso às notificações"
             setOnClickListener { openAccess() }
@@ -95,6 +109,14 @@ class SettingsActivity : Activity() {
         })
         root.addView(slider("Arredondamento dos cantos", 0, 50, st.cornerRadius) {
             st = st.copy(cornerRadius = it)
+        })
+
+        root.addView(header("Posição (ajuste fino dentro da área do widget)"))
+        root.addView(slider("Horizontal (− esquerda / + direita)", -150, 150, st.offsetX, " dp") {
+            st = st.copy(offsetX = it)
+        })
+        root.addView(slider("Vertical (− cima / + baixo)", -150, 150, st.offsetY, " dp") {
+            st = st.copy(offsetY = it)
         })
 
         root.addView(header("Transparência"))
@@ -140,19 +162,22 @@ class SettingsActivity : Activity() {
         setPadding(0, dp(20), 0, dp(4))
     }
 
-    private fun slider(label: String, lo: Int, hi: Int, value: Int, onChange: (Int) -> Unit): View {
+    private fun slider(
+        label: String, lo: Int, hi: Int, value: Int,
+        unit: String = "%", onChange: (Int) -> Unit
+    ): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(6), 0, dp(6))
         }
-        val tv = TextView(this).apply { text = "$label: $value%"; textSize = 15f }
+        val tv = TextView(this).apply { text = "$label: $value$unit"; textSize = 15f }
         val sb = SeekBar(this).apply {
             this.max = hi
             this.min = lo
             progress = value
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) {
-                    tv.text = "$label: $v%"
+                    tv.text = "$label: $v$unit"
                     onChange(v)
                     renderPreview()
                 }
@@ -241,10 +266,43 @@ class SettingsActivity : Activity() {
 
     private fun refreshAccess() {
         if (!::accessText.isInitialized) return
+        if (::diagText.isInitialized) {
+            val svc = if (MediaHub.listenerConnected) "conectado" else "NÃO conectado (reinicie o aparelho ou desligue e ligue o acesso)"
+            diagText.text = "Diagnóstico\nServiço: $svc\n" + MediaHub.debugInfo.ifBlank { "Sessões encontradas: nenhuma" }
+        }
         accessText.text = if (MediaHub.hasNotificationAccess(this))
             "✓ Acesso liberado: o widget mostra a música, o artista e a capa."
         else
             "✗ Acesso não liberado: os botões funcionam, mas o nome da música e a capa não aparecem."
+    }
+
+    /** Pede ao launcher para colocar o widget na tela inicial (Android 8.0+). */
+    private fun pinWidget() {
+        val mgr = getSystemService(AppWidgetManager::class.java)
+        val provider = ComponentName(this, PlayerWidgetProvider::class.java)
+        val supported = try {
+            mgr != null && mgr.isRequestPinAppWidgetSupported
+        } catch (_: Exception) {
+            false
+        }
+        val requested = supported && try {
+            mgr!!.requestPinAppWidget(provider, null, null)
+        } catch (_: Exception) {
+            false
+        }
+        if (requested) {
+            Toast.makeText(this, "Confirme na janela que aparecer na tela", Toast.LENGTH_LONG).show()
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle("Launcher não permite")
+                .setMessage(
+                    "O launcher desta tela não aceita adicionar widgets por aplicativos.\n\n" +
+                        "Opções: instalar um launcher com suporte a widgets (ex.: Nova Launcher) " +
+                        "ou usar a janela flutuante do player."
+                )
+                .setPositiveButton("OK", null)
+                .show()
+        }
     }
 
     private fun openAccess() {

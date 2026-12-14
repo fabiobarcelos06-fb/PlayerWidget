@@ -16,7 +16,9 @@ data class WidgetStyle(
     val buttonScale: Int = 100,      // 50..130 %
     val cornerRadius: Int = 18,      // 0..50 %
     val showArt: Boolean = true,
-    val showAlbum: Boolean = false
+    val showAlbum: Boolean = false,
+    val offsetX: Int = 0,            // dp: + direita / - esquerda
+    val offsetY: Int = 0             // dp: + baixo / - cima
 )
 
 object StyleStore {
@@ -37,7 +39,9 @@ object StyleStore {
             buttonScale = p.getInt("buttonScale", d.buttonScale),
             cornerRadius = p.getInt("cornerRadius", d.cornerRadius),
             showArt = p.getBoolean("showArt", d.showArt),
-            showAlbum = p.getBoolean("showAlbum", d.showAlbum)
+            showAlbum = p.getBoolean("showAlbum", d.showAlbum),
+            offsetX = p.getInt("offsetX", d.offsetX),
+            offsetY = p.getInt("offsetY", d.offsetY)
         )
     }
 
@@ -55,6 +59,8 @@ object StyleStore {
             .putInt("cornerRadius", s.cornerRadius)
             .putBoolean("showArt", s.showArt)
             .putBoolean("showAlbum", s.showAlbum)
+            .putInt("offsetX", s.offsetX)
+            .putInt("offsetY", s.offsetY)
             .apply()
     }
 }
