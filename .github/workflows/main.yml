@@ -2,7 +2,11 @@ name: Gerar APK
 
 on:
   push:
+    branches-ignore: [volume-por-app-apk]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -27,3 +31,13 @@ jobs:
         with:
           name: VolumePorApp-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Guardar o APK no branch volume-por-app-apk
+        run: |
+          mkdir /tmp/apk && cp app/build/outputs/apk/debug/app-debug.apk "/tmp/apk/VolumePorApp.apk"
+          cd /tmp/apk
+          git init -q -b volume-por-app-apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "APK de ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" volume-por-app-apk
