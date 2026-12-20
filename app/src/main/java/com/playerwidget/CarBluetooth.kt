@@ -15,6 +15,7 @@ import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 
 /**
  * Música do celular tocando na central pelo Bluetooth (central = receptor A2DP).
@@ -35,6 +36,7 @@ object CarBluetooth {
     private const val EXTRA_METADATA = "android.bluetooth.avrcp-controller.profile.extra.METADATA"
     private const val EXTRA_PLAYBACK = "android.bluetooth.avrcp-controller.profile.extra.PLAYBACK"
     private const val PROFILE_AVRCP_CONTROLLER = 12
+    private const val VENDOR_PKG = "com.autochips.bluetooth"
 
     // Códigos AVRCP pass-through
     private const val KEY_VOL_UP = 0x41
@@ -217,29 +219,80 @@ object CarBluetooth {
 
     // ---------------------------------------------------------------- comandos
 
-    fun previous() {
-        controller?.let { try { it.transportControls.skipToPrevious(); return } catch (_: Exception) {} }
-        passThrough(KEY_BACKWARD)
+    enum class Cmd { PREV, NEXT, PLAY_PAUSE }
+
+    /** Formas de enviar comandos ao celular. Escolhida nas configurações. */
+    const val METHOD_SESSION = 0   // sessão de mídia do Bluetooth (A2dpMediaBrowserService)
+    const val METHOD_VENDOR = 1    // botão de mídia do app Bluetooth do fabricante
+    const val METHOD_AVRCP = 2     // comando AVRCP direto
+
+    val METHOD_NAMES = arrayOf(
+        "A — Sessão de mídia do Bluetooth",
+        "B — Botão de mídia do app Bluetooth",
+        "C — Comando AVRCP direto"
+    )
+
+    private const val PREFS = "car_bluetooth"
+
+    fun method(ctx: Context): Int =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("method", METHOD_SESSION)
+
+    fun setMethod(ctx: Context, m: Int) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("method", m).apply()
     }
 
-    fun next() {
-        controller?.let { try { it.transportControls.skipToNext(); return } catch (_: Exception) {} }
-        passThrough(KEY_FORWARD)
-    }
+    fun send(ctx: Context, cmd: Cmd) = send(ctx, cmd, method(ctx))
 
-    fun playPause() {
+    /** Envia o comando pelo método indicado. Retorna false se o método não estiver disponível. */
+    fun send(ctx: Context, cmd: Cmd, method: Int): Boolean {
         val playing = nowPlaying.isPlaying
-        controller?.let {
-            try {
-                if (playing) it.transportControls.pause() else it.transportControls.play()
-                nowPlaying = nowPlaying.copy(isPlaying = !playing)
-                return
-            } catch (_: Exception) {
+        val ok = when (method) {
+            METHOD_SESSION -> {
+                val c = controller ?: return false
+                try {
+                    val t = c.transportControls
+                    when (cmd) {
+                        Cmd.PREV -> t.skipToPrevious()
+                        Cmd.NEXT -> t.skipToNext()
+                        Cmd.PLAY_PAUSE -> if (playing) t.pause() else t.play()
+                    }
+                    true
+                } catch (_: Exception) {
+                    false
+                }
             }
+            METHOD_VENDOR -> vendorMediaKey(
+                ctx,
+                when (cmd) {
+                    Cmd.PREV -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                    Cmd.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+                    Cmd.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                }
+            )
+            else -> passThrough(
+                when (cmd) {
+                    Cmd.PREV -> KEY_BACKWARD
+                    Cmd.NEXT -> KEY_FORWARD
+                    Cmd.PLAY_PAUSE -> if (playing) KEY_PAUSE else KEY_PLAY
+                }
+            )
         }
-        if (passThrough(if (playing) KEY_PAUSE else KEY_PLAY)) {
-            nowPlaying = nowPlaying.copy(isPlaying = !playing)
+        if (ok && cmd == Cmd.PLAY_PAUSE) nowPlaying = nowPlaying.copy(isPlaying = !playing)
+        return ok
+    }
+
+    /** Entrega a tecla de mídia direto ao receptor do app Bluetooth do fabricante. */
+    private fun vendorMediaKey(ctx: Context, keyCode: Int): Boolean = try {
+        val target = ComponentName(VENDOR_PKG, "$VENDOR_PKG.receiver.MediaButtonReceiver")
+        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val i = Intent(Intent.ACTION_MEDIA_BUTTON)
+                .setComponent(target)
+                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, keyCode))
+            ctx.sendBroadcast(i)
         }
+        true
+    } catch (_: Exception) {
+        false
     }
 
     /** Pede ao celular para mudar o volume (nem todo celular aceita). */

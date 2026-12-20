@@ -14,21 +14,20 @@ import android.view.KeyEvent
 object MediaActions {
 
     /** Sem player local, mas com o celular conectado por Bluetooth (central multimídia). */
-    private fun useCarBluetooth(): Boolean =
-        MediaHub.controller == null && CarBluetooth.hasControl
+    private fun useCarBluetooth(): Boolean = MediaHub.showingCarBluetooth()
 
     fun previous(ctx: Context) {
-        if (useCarBluetooth()) return CarBluetooth.previous()
+        if (useCarBluetooth()) { CarBluetooth.send(ctx, CarBluetooth.Cmd.PREV); return }
         transport(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS) { it.skipToPrevious() }
     }
 
     fun next(ctx: Context) {
-        if (useCarBluetooth()) return CarBluetooth.next()
+        if (useCarBluetooth()) { CarBluetooth.send(ctx, CarBluetooth.Cmd.NEXT); return }
         transport(ctx, KeyEvent.KEYCODE_MEDIA_NEXT) { it.skipToNext() }
     }
 
     fun playPause(ctx: Context) {
-        if (useCarBluetooth()) return CarBluetooth.playPause()
+        if (useCarBluetooth()) { CarBluetooth.send(ctx, CarBluetooth.Cmd.PLAY_PAUSE); return }
         val c = MediaHub.controller
         if (c != null) {
             try {

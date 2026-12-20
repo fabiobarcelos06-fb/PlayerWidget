@@ -104,6 +104,8 @@ class SettingsActivity : Activity() {
             setOnClickListener { openAccess() }
         })
 
+        root.addView(carBluetoothSection())
+
         root.addView(header("Tamanho"))
         root.addView(slider("Tamanho dos botões", 50, 130, st.buttonScale) {
             st = st.copy(buttonScale = it)
@@ -153,6 +155,55 @@ class SettingsActivity : Activity() {
 
         setContentView(ScrollView(this).apply { addView(root) })
         refreshAccess()
+    }
+
+    /** Escolha de como os botões comandam o celular quando a música vem pelo Bluetooth da central. */
+    private fun carBluetoothSection(): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(header("Controle pelo Bluetooth (central multimídia)"))
+        box.addView(TextView(this).apply {
+            textSize = 13f
+            text = "Com a música tocando no celular, toque em \"Testar\" em cada opção. " +
+                "Escolha \"Usar\" na que fizer a música avançar."
+        })
+        val labels = mutableListOf<TextView>()
+        fun refresh() {
+            val cur = CarBluetooth.method(this)
+            labels.forEachIndexed { i, tv ->
+                tv.text = (if (i == cur) "✓ " else "") + CarBluetooth.METHOD_NAMES[i]
+                tv.typeface = if (i == cur) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            }
+        }
+        for (m in CarBluetooth.METHOD_NAMES.indices) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            val tv = TextView(this).apply { textSize = 14f }
+            labels.add(tv)
+            row.addView(tv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(Button(this).apply {
+                text = "Testar ⏭"
+                setOnClickListener {
+                    val ok = CarBluetooth.send(this@SettingsActivity, CarBluetooth.Cmd.NEXT, m)
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        if (ok) "Comando enviado. A música avançou?" else "Esta opção não está disponível agora",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            })
+            row.addView(Button(this).apply {
+                text = "Usar"
+                setOnClickListener {
+                    CarBluetooth.setMethod(this@SettingsActivity, m)
+                    refresh()
+                }
+            })
+            box.addView(row)
+        }
+        refresh()
+        return box
     }
 
     private fun header(text: String) = TextView(this).apply {
