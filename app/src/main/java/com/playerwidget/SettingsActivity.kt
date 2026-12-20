@@ -47,6 +47,7 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        CarBluetooth.start(this)
         refreshAccess()
         if (MediaHub.hasNotificationAccess(this)) {
             try {
@@ -268,7 +269,11 @@ class SettingsActivity : Activity() {
         if (!::accessText.isInitialized) return
         if (::diagText.isInitialized) {
             val svc = if (MediaHub.listenerConnected) "conectado" else "NÃO conectado (reinicie o aparelho ou desligue e ligue o acesso)"
-            diagText.text = "Diagnóstico\nServiço: $svc\n" + MediaHub.debugInfo.ifBlank { "Sessões encontradas: nenhuma" }
+            val bt = CarBluetooth.nowPlaying
+            val btLine = CarBluetooth.status +
+                (if (bt.hasMedia) " — ${bt.title ?: ""} / ${bt.artist ?: ""}" else "")
+            diagText.text = "Diagnóstico\nServiço: $svc\n" +
+                MediaHub.debugInfo.ifBlank { "Sessões encontradas: nenhuma" } + "\n" + btLine
         }
         accessText.text = if (MediaHub.hasNotificationAccess(this))
             "✓ Acesso liberado: o widget mostra a música, o artista e a capa."

@@ -51,6 +51,9 @@ object MediaHub {
      */
     fun displayState(context: Context): NowPlaying {
         val np = nowPlaying
+        // Central multimídia: música do celular chegando pelo Bluetooth
+        val bt = CarBluetooth.nowPlaying
+        if (!np.hasMedia && (bt.hasMedia || CarBluetooth.hasControl)) return bt
         return if (controller == null) np.copy(isPlaying = np.isPlaying || isMusicActive(context)) else np
     }
 }

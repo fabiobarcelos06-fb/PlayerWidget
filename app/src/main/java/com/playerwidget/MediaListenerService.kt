@@ -96,6 +96,7 @@ class MediaListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         MediaHub.listenerConnected = true
+        CarBluetooth.start(this)
 
         val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         sessionManager = msm

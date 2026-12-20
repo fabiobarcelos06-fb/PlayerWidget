@@ -13,6 +13,7 @@ import android.service.notification.NotificationListenerService
 class PlayerWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        CarBluetooth.start(context)
         WidgetUpdater.update(context, appWidgetManager, appWidgetIds)
     }
 
@@ -38,6 +39,7 @@ class PlayerWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        CarBluetooth.start(context)
         when (intent.action) {
             WidgetUpdater.ACTION_VOL_DOWN -> MediaActions.volume(context, up = false)
             WidgetUpdater.ACTION_VOL_UP -> MediaActions.volume(context, up = true)

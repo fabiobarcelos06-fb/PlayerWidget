@@ -13,13 +13,22 @@ import android.view.KeyEvent
  */
 object MediaActions {
 
-    fun previous(ctx: Context) =
-        transport(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS) { it.skipToPrevious() }
+    /** Sem player local, mas com o celular conectado por Bluetooth (central multimídia). */
+    private fun useCarBluetooth(): Boolean =
+        MediaHub.controller == null && CarBluetooth.hasControl
 
-    fun next(ctx: Context) =
+    fun previous(ctx: Context) {
+        if (useCarBluetooth()) return CarBluetooth.previous()
+        transport(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS) { it.skipToPrevious() }
+    }
+
+    fun next(ctx: Context) {
+        if (useCarBluetooth()) return CarBluetooth.next()
         transport(ctx, KeyEvent.KEYCODE_MEDIA_NEXT) { it.skipToNext() }
+    }
 
     fun playPause(ctx: Context) {
+        if (useCarBluetooth()) return CarBluetooth.playPause()
         val c = MediaHub.controller
         if (c != null) {
             try {
@@ -36,6 +45,8 @@ object MediaActions {
     }
 
     fun volume(ctx: Context, up: Boolean) {
+        // Na central: pede ao celular para mudar o volume (se ele aceitar)
+        if (useCarBluetooth()) CarBluetooth.volume(up)
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         am.adjustStreamVolume(
             AudioManager.STREAM_MUSIC,
