@@ -270,7 +270,7 @@ object WidgetRenderer {
         if (plus) c.drawLine(sx, cy - half, sx, cy + half, sp)
     }
 
-    private fun drawGear(c: Canvas, cx: Float, cy: Float, r: Float, p: Paint) {
+    fun drawGear(c: Canvas, cx: Float, cy: Float, r: Float, p: Paint) {
         val teeth = 8
         val rIn = r * 0.74f
         val step = 2.0 * PI / teeth

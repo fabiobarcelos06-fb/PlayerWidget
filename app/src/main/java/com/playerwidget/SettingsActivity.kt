@@ -105,6 +105,7 @@ class SettingsActivity : Activity() {
         })
 
         root.addView(carBluetoothSection())
+        root.addView(launcherSection())
 
         root.addView(header("Tamanho"))
         root.addView(slider("Tamanho dos botões", 50, 130, st.buttonScale) {
@@ -155,6 +156,65 @@ class SettingsActivity : Activity() {
 
         setContentView(ScrollView(this).apply { addView(root) })
         refreshAccess()
+    }
+
+    /** Opções do launcher: imagem de fundo e definir como tela inicial. */
+    private fun launcherSection(): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(header("Launcher (tela inicial)"))
+        box.addView(TextView(this).apply {
+            textSize = 13f
+            text = "O Player Launcher usa as mesmas cores e transparências do player. " +
+                "Para usá-lo, defina-o como tela inicial padrão."
+        })
+        box.addView(Button(this).apply {
+            text = "Escolher imagem de fundo"
+            setOnClickListener {
+                val i = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                try {
+                    startActivityForResult(Intent.createChooser(i, "Escolher imagem"), REQ_BG)
+                } catch (_: Exception) {
+                    Toast.makeText(this@SettingsActivity, "Nenhum app de imagens encontrado", Toast.LENGTH_LONG).show()
+                }
+            }
+        })
+        box.addView(Button(this).apply {
+            text = "Remover imagem de fundo"
+            setOnClickListener {
+                LauncherPrefs.clearBackground(this@SettingsActivity)
+                Toast.makeText(this@SettingsActivity, "Imagem removida", Toast.LENGTH_SHORT).show()
+            }
+        })
+        box.addView(Button(this).apply {
+            text = "Definir como tela inicial padrão"
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                } catch (_: Exception) {
+                    // Sem a tela de "Apps padrão": pressionar Home mostra a escolha
+                    startActivity(
+                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+        })
+        return box
+    }
+
+    @Deprecated("Usa startActivityForResult por compatibilidade com Android 8")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_BG && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val ok = LauncherPrefs.setBackground(this, uri)
+            Toast.makeText(
+                this,
+                if (ok) "Imagem de fundo definida" else "Não foi possível usar essa imagem",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     /** Escolha de como os botões comandam o celular quando a música vem pelo Bluetooth da central. */
@@ -377,5 +437,9 @@ class SettingsActivity : Activity() {
                 .setPositiveButton("OK", null)
                 .show()
         }
+    }
+
+    companion object {
+        private const val REQ_BG = 7
     }
 }

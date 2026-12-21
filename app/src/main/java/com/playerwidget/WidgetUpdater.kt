@@ -25,6 +25,7 @@ object WidgetUpdater {
     private const val MAX_PIXELS = 400_000f
 
     fun updateAll(ctx: Context) {
+        UiBus.notifyChanged()
         val mgr = AppWidgetManager.getInstance(ctx)
         val ids = mgr.getAppWidgetIds(ComponentName(ctx, PlayerWidgetProvider::class.java))
         if (ids.isNotEmpty()) update(ctx, mgr, ids)
