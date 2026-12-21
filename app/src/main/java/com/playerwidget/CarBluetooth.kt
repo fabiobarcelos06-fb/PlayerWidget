@@ -57,6 +57,21 @@ object CarBluetooth {
     private var receiverRegistered = false
     private var supported: Boolean? = null
 
+    private var carDevice: Boolean? = null
+
+    /** É uma central com receptor Bluetooth de música (app Bluetooth do fabricante ou serviço A2DP)? */
+    fun isCarDevice(ctx: Context): Boolean {
+        carDevice?.let { return it }
+        val pm = ctx.packageManager
+        val vendor = try { pm.getPackageInfo(VENDOR_PKG, 0); true } catch (_: Exception) { false }
+        val r = Build.VERSION.SDK_INT < 31 && (vendor || isSupported(ctx))
+        carDevice = r
+        return r
+    }
+
+    /** Pacotes que representam a música vinda do celular pelo Bluetooth. */
+    fun isBluetoothPackage(pkg: String?) = pkg == BT_PKG || pkg == VENDOR_PKG
+
     /** Há conexão para controlar a música do celular pelo Bluetooth? */
     val hasControl: Boolean
         get() = controller != null || connectedDevice() != null
@@ -241,7 +256,17 @@ object CarBluetooth {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("method", m).apply()
     }
 
-    fun send(ctx: Context, cmd: Cmd) = send(ctx, cmd, method(ctx))
+    /**
+     * Envia pelo método escolhido. Se ele não estiver pronto (ex.: app acabou de abrir e a
+     * sessão ainda não conectou), tenta os outros, na ordem, sem repetir o comando.
+     */
+    fun send(ctx: Context, cmd: Cmd): Boolean {
+        start(ctx)
+        val first = method(ctx)
+        val order = listOf(first) + listOf(METHOD_SESSION, METHOD_VENDOR, METHOD_AVRCP).filter { it != first }
+        for (m in order) if (send(ctx, cmd, m)) return true
+        return false
+    }
 
     /** Envia o comando pelo método indicado. Retorna false se o método não estiver disponível. */
     fun send(ctx: Context, cmd: Cmd, method: Int): Boolean {

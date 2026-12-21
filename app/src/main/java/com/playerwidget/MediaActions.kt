@@ -14,20 +14,20 @@ import android.view.KeyEvent
 object MediaActions {
 
     /** Sem player local, mas com o celular conectado por Bluetooth (central multimídia). */
-    private fun useCarBluetooth(): Boolean = MediaHub.showingCarBluetooth()
+    private fun useCarBluetooth(ctx: Context): Boolean = MediaHub.useCarBluetooth(ctx)
 
     fun previous(ctx: Context) {
-        if (useCarBluetooth()) { CarBluetooth.send(ctx, CarBluetooth.Cmd.PREV); return }
+        if (useCarBluetooth(ctx)) { CarBluetooth.send(ctx, CarBluetooth.Cmd.PREV); return }
         transport(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS) { it.skipToPrevious() }
     }
 
     fun next(ctx: Context) {
-        if (useCarBluetooth()) { CarBluetooth.send(ctx, CarBluetooth.Cmd.NEXT); return }
+        if (useCarBluetooth(ctx)) { CarBluetooth.send(ctx, CarBluetooth.Cmd.NEXT); return }
         transport(ctx, KeyEvent.KEYCODE_MEDIA_NEXT) { it.skipToNext() }
     }
 
     fun playPause(ctx: Context) {
-        if (useCarBluetooth()) { CarBluetooth.send(ctx, CarBluetooth.Cmd.PLAY_PAUSE); return }
+        if (useCarBluetooth(ctx)) { CarBluetooth.send(ctx, CarBluetooth.Cmd.PLAY_PAUSE); return }
         val c = MediaHub.controller
         if (c != null) {
             try {
@@ -45,7 +45,7 @@ object MediaActions {
 
     fun volume(ctx: Context, up: Boolean) {
         // Na central: pede ao celular para mudar o volume (se ele aceitar)
-        if (useCarBluetooth()) CarBluetooth.volume(up)
+        if (useCarBluetooth(ctx)) CarBluetooth.volume(up)
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         am.adjustStreamVolume(
             AudioManager.STREAM_MUSIC,

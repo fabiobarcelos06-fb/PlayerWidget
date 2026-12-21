@@ -49,14 +49,26 @@ object MediaHub {
      * O que o widget deve mostrar. Se nenhum player informar o estado pela sessão
      * de mídia, usa "tem música tocando no aparelho?" para o ícone de play/pausa.
      */
-    /** O widget está mostrando a música do celular via Bluetooth da central? */
-    fun showingCarBluetooth(): Boolean =
-        !nowPlaying.hasMedia && (CarBluetooth.nowPlaying.hasMedia || CarBluetooth.hasControl)
+    /**
+     * Na central multimídia, os botões vão para o celular (Bluetooth), a não ser que
+     * um player da própria central esteja tocando.
+     */
+    fun useCarBluetooth(context: Context): Boolean {
+        if (!CarBluetooth.isCarDevice(context)) return false
+        val np = nowPlaying
+        val localPlaying = np.isPlaying && np.packageName != null &&
+            !CarBluetooth.isBluetoothPackage(np.packageName)
+        return !localPlaying
+    }
+
+    /** O widget deve mostrar a música do celular via Bluetooth da central? */
+    fun showingCarBluetooth(context: Context): Boolean =
+        useCarBluetooth(context) && (CarBluetooth.nowPlaying.hasMedia || !nowPlaying.hasMedia)
 
     fun displayState(context: Context): NowPlaying {
         val np = nowPlaying
         // Central multimídia: música do celular chegando pelo Bluetooth
-        if (showingCarBluetooth()) return CarBluetooth.nowPlaying
+        if (showingCarBluetooth(context)) return CarBluetooth.nowPlaying
         return if (controller == null) np.copy(isPlaying = np.isPlaying || isMusicActive(context)) else np
     }
 }
