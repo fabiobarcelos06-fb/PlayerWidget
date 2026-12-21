@@ -6,6 +6,9 @@
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />
 
+    <!-- Velocímetro do launcher (GPS) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <!-- Permite abrir o app do player ao tocar no painel com o nome da música -->
     <queries>
         <intent>

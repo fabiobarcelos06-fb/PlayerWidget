@@ -71,9 +71,9 @@ object LauncherPrefs {
         return added
     }
 
-    // -------------------------------------------------------------- 3 atalhos da lateral
+    // -------------------------------------------------------------- 6 atalhos (3 em cada lateral)
 
-    const val SLOT_COUNT = 3
+    const val SLOT_COUNT = 6
 
     fun slot(ctx: Context, i: Int): ComponentName? =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("slot$i", null)

@@ -35,7 +35,7 @@ class SettingsActivity : Activity() {
     private val palette = intArrayOf(
         0xFF000000.toInt(), 0xFF101418.toInt(), 0xFF26313B.toInt(), 0xFF455A64.toInt(),
         0xFF9E9E9E.toInt(), 0xFFFFFFFF.toInt(), 0xFF3D7BFF.toInt(), 0xFF00BCD4.toInt(),
-        0xFF1DB954.toInt(), 0xFFFFC107.toInt(), 0xFFFF5722.toInt(), 0xFFE91E63.toInt(),
+        0xFF1DB954.toInt(), 0xFFFFA000.toInt(), 0xFFFFC107.toInt(), 0xFFFF5722.toInt(), 0xFFE91E63.toInt(),
         0xFF9C27B0.toInt(), 0xFF795548.toInt()
     )
 
@@ -167,6 +167,12 @@ class SettingsActivity : Activity() {
             text = "O Player Launcher usa as mesmas cores e transparências do player. " +
                 "Para usá-lo, defina-o como tela inicial padrão."
         })
+        box.addView(colorRow("Cor da moldura", st.frameColor) { st = st.copy(frameColor = it) })
+        box.addView(colorRow("Cor da linha da moldura", st.frameLineColor) { st = st.copy(frameLineColor = it) })
+        box.addView(colorRow("Cor dos botões, relógio e velocidade", st.launcherButtonColor) {
+            st = st.copy(launcherButtonColor = it)
+        })
+        box.addView(toggle("Mostrar velocidade (GPS)", st.showSpeed) { st = st.copy(showSpeed = it) })
         box.addView(Button(this).apply {
             text = "Escolher imagem de fundo"
             setOnClickListener {

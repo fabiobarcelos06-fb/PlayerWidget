@@ -23,6 +23,12 @@ class IconButton(context: Context, var kind: Kind) : View(context) {
     /** false = só o ícone, sem círculo (botões pequenos dos cantos). */
     var filled = true
 
+    /** Cor fixa para o ícone (launcher). null = cor dos ícones das configurações. */
+    var colorOverride: Int? = null
+
+    /** Desenha um anel em volta do ícone (botão play do launcher). */
+    var ring = false
+
     private var pressedNow = false
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -48,8 +54,15 @@ class IconButton(context: Context, var kind: Kind) : View(context) {
         }
 
         p.style = Paint.Style.FILL
-        p.color = WidgetRenderer.tint(st.iconColor, st.iconTransparency)
-        val s = r * (if (filled) 0.45f else 0.62f)
+        p.color = colorOverride ?: WidgetRenderer.tint(st.iconColor, st.iconTransparency)
+        if (ring) {
+            val rp = Paint(p).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = r * 0.09f
+            }
+            c.drawCircle(cx, cy, r * 0.9f, rp)
+        }
+        val s = r * (if (filled) 0.45f else if (ring) 0.42f else 0.62f)
         when (kind) {
             Kind.VOL_DOWN -> WidgetRenderer.drawVolume(c, cx, cy, s, p, plus = false)
             Kind.VOL_UP -> WidgetRenderer.drawVolume(c, cx, cy, s, p, plus = true)

@@ -18,7 +18,12 @@ data class WidgetStyle(
     val showArt: Boolean = true,
     val showAlbum: Boolean = false,
     val offsetX: Int = 0,            // dp: + direita / - esquerda
-    val offsetY: Int = 0             // dp: + baixo / - cima
+    val offsetY: Int = 0,            // dp: + baixo / - cima
+    // Launcher
+    val frameColor: Int = 0xFF15181C.toInt(),
+    val frameLineColor: Int = 0xFF6B7177.toInt(),
+    val launcherButtonColor: Int = 0xFFFFA000.toInt(),
+    val showSpeed: Boolean = true
 )
 
 object StyleStore {
@@ -41,7 +46,11 @@ object StyleStore {
             showArt = p.getBoolean("showArt", d.showArt),
             showAlbum = p.getBoolean("showAlbum", d.showAlbum),
             offsetX = p.getInt("offsetX", d.offsetX),
-            offsetY = p.getInt("offsetY", d.offsetY)
+            offsetY = p.getInt("offsetY", d.offsetY),
+            frameColor = p.getInt("frameColor", d.frameColor),
+            frameLineColor = p.getInt("frameLineColor", d.frameLineColor),
+            launcherButtonColor = p.getInt("launcherButtonColor", d.launcherButtonColor),
+            showSpeed = p.getBoolean("showSpeed", d.showSpeed)
         )
     }
 
@@ -61,6 +70,10 @@ object StyleStore {
             .putBoolean("showAlbum", s.showAlbum)
             .putInt("offsetX", s.offsetX)
             .putInt("offsetY", s.offsetY)
+            .putInt("frameColor", s.frameColor)
+            .putInt("frameLineColor", s.frameLineColor)
+            .putInt("launcherButtonColor", s.launcherButtonColor)
+            .putBoolean("showSpeed", s.showSpeed)
             .apply()
     }
 }
