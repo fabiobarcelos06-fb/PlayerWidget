@@ -71,6 +71,21 @@ object LauncherPrefs {
         return added
     }
 
+    // -------------------------------------------------------------- 3 atalhos da lateral
+
+    const val SLOT_COUNT = 3
+
+    fun slot(ctx: Context, i: Int): ComponentName? =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("slot$i", null)
+            ?.let { ComponentName.unflattenFromString(it) }
+
+    fun setSlot(ctx: Context, i: Int, cn: ComponentName?) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("slot$i", cn?.flattenToString())
+            .apply()
+        UiBus.notifyChanged()
+    }
+
     // -------------------------------------------------------------- fundo
 
     private fun bgFile(ctx: Context) = File(ctx.filesDir, BG_FILE)

@@ -227,27 +227,27 @@ object WidgetRenderer {
 
     // ---------------------------------------------------------------- ícones
 
-    private fun drawPrev(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+    fun drawPrev(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
         c.drawRoundRect(RectF(cx - s, cy - 0.75f * s, cx - 0.72f * s, cy + 0.75f * s), s * 0.08f, s * 0.08f, p)
         tri(c, p, cx + 0.85f * s, cy - 0.75f * s, cx + 0.85f * s, cy + 0.75f * s, cx - 0.55f * s, cy)
     }
 
-    private fun drawNext(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+    fun drawNext(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
         c.drawRoundRect(RectF(cx + 0.72f * s, cy - 0.75f * s, cx + s, cy + 0.75f * s), s * 0.08f, s * 0.08f, p)
         tri(c, p, cx - 0.85f * s, cy - 0.75f * s, cx - 0.85f * s, cy + 0.75f * s, cx + 0.55f * s, cy)
     }
 
-    private fun drawPlay(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+    fun drawPlay(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
         tri(c, p, cx - 0.5f * s, cy - 0.8f * s, cx - 0.5f * s, cy + 0.8f * s, cx + 0.85f * s, cy)
     }
 
-    private fun drawPause(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+    fun drawPause(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
         val rr = s * 0.1f
         c.drawRoundRect(RectF(cx - 0.65f * s, cy - 0.75f * s, cx - 0.2f * s, cy + 0.75f * s), rr, rr, p)
         c.drawRoundRect(RectF(cx + 0.2f * s, cy - 0.75f * s, cx + 0.65f * s, cy + 0.75f * s), rr, rr, p)
     }
 
-    private fun drawVolume(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint, plus: Boolean) {
+    fun drawVolume(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint, plus: Boolean) {
         val ox = cx - 0.3f * s
         val speaker = Path().apply {
             moveTo(ox - 0.75f * s, cy - 0.28f * s)
@@ -296,7 +296,7 @@ object WidgetRenderer {
         c.drawPath(path, p)
     }
 
-    private fun drawNote(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+    fun drawNote(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
         c.drawOval(RectF(cx - 0.75f * s, cy + 0.35f * s, cx + 0.05f * s, cy + 0.95f * s), p)
         c.drawRect(RectF(cx - 0.1f * s, cy - 0.95f * s, cx + 0.05f * s, cy + 0.65f * s), p)
         val flag = Path().apply {

@@ -6,9 +6,6 @@
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />
 
-    <!-- Velocímetro do launcher (GPS) -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-
     <!-- Permite abrir o app do player ao tocar no painel com o nome da música -->
     <queries>
         <intent>
@@ -50,6 +47,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- "Desligar a tela": tela preta com brilho mínimo; toque para voltar -->
+        <activity
+            android:name=".ScreenOffActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
         <activity
             android:name=".AppDrawerActivity"

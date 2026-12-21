@@ -36,13 +36,15 @@ class AppDrawerActivity : Activity() {
             )
         }.sortedBy { it.label.lowercase() }
 
+        val pickMode = intent.getBooleanExtra(EXTRA_PICK, false)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xF20B0F14.toInt())
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         root.addView(TextView(this).apply {
-            text = "Todos os apps  ·  segure um app para adicionar ou remover dos atalhos"
+            text = if (pickMode) "Escolha o app para o atalho"
+            else "Todos os apps  ·  segure um app para adicionar ou remover dos atalhos"
             textSize = 14f
             setTextColor(0xFFAAB4BE.toInt())
             setPadding(dp(4), 0, 0, dp(10))
@@ -78,7 +80,12 @@ class AppDrawerActivity : Activity() {
                 }
             }
             setOnItemClickListener { _, _, pos, _ ->
-                LauncherPrefs.launch(this@AppDrawerActivity, apps[pos].cn)
+                if (pickMode) {
+                    // Escolhendo um app para um atalho da tela inicial
+                    setResult(RESULT_OK, Intent().putExtra(EXTRA_COMPONENT, apps[pos].cn.flattenToString()))
+                } else {
+                    LauncherPrefs.launch(this@AppDrawerActivity, apps[pos].cn)
+                }
                 finish()
             }
             setOnItemLongClickListener { _, _, pos, _ ->
@@ -94,5 +101,10 @@ class AppDrawerActivity : Activity() {
         }
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    companion object {
+        const val EXTRA_PICK = "pick"
+        const val EXTRA_COMPONENT = "component"
     }
 }

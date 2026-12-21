@@ -1,29 +1,19 @@
 package com.playerwidget
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
+import android.graphics.Outline
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
@@ -31,44 +21,40 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 /**
- * Tela inicial da central: player, velocímetro (GPS), relógio e data,
- * atalhos de apps e botões "Apps" e "Configurações", sobre a imagem escolhida.
+ * Tela inicial da central (Player Launcher).
+ *
+ *  ┌──────────────────────────────────────────────┐
+ *  │ ⏻                 12:34                    ⚙ │
+ *  │                  seg, 21 dez                  │
+ *  │ [app]                                         │
+ *  │ [app]          (imagem de fundo)              │
+ *  │ [app]                                         │
+ *  │        Vol- ⏮  ▶  ⏭ Vol+        Faixa         │
+ *  │                                  Álbum        │
+ *  └──────────────────────────────────────────────┘
  */
 class LauncherActivity : Activity() {
 
+    private lateinit var frame: FrameLayout
     private lateinit var background: ImageView
-    private lateinit var player: PlayerView
-    private lateinit var speedText: TextView
-    private lateinit var dockRow: LinearLayout
-    private val cards = mutableListOf<View>()
+    private lateinit var border: View
+    private lateinit var titleText: TextView
+    private lateinit var albumText: TextView
+    private val buttons = mutableListOf<IconButton>()
+    private lateinit var playButton: IconButton
+    private val slotViews = mutableListOf<FrameLayout>()
     private val texts = mutableListOf<TextView>()
-
-    private var locationManager: LocationManager? = null
-    private var lastLocation: Location? = null
     private var bgShownFor = ""
 
-    private val bus = Runnable { applyStyle(); loadBackground(); buildDock() }
-
-    private val locationListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) = showSpeed(location)
-
-        @Deprecated("Necessário no Android 8")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) {
-            speedText.text = "--"
-        }
-    }
+    private val bus = Runnable { refreshAll() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
     private fun dpf(v: Float) = v * resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initSlotsOnce()
         buildUi()
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), REQ_LOCATION)
-        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -81,141 +67,217 @@ class LauncherActivity : Activity() {
         super.onResume()
         UiBus.add(bus)
         CarBluetooth.start(this)
-        applyStyle()
-        loadBackground()
-        buildDock()
-        player.refresh()
-        startSpeed()
+        refreshAll()
     }
 
     override fun onPause() {
         UiBus.remove(bus)
-        stopSpeed()
         super.onPause()
     }
 
-    /** Botão "voltar" não sai da tela inicial. */
+    /** "Voltar" não sai da tela inicial. */
     @Deprecated("Tela inicial")
     override fun onBackPressed() {}
 
-    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
-        if (code == REQ_LOCATION) startSpeed()
-    }
-
-    // ------------------------------------------------------------------ tela
+    // ------------------------------------------------------------------ montagem
 
     private fun buildUi() {
-        cards.clear()
+        buttons.clear()
+        slotViews.clear()
         texts.clear()
-        val landscape = resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT
 
-        val root = FrameLayout(this).apply { setBackgroundColor(0xFF0B0F14.toInt()) }
-        background = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        root.addView(background, FrameLayout.LayoutParams(-1, -1))
+        val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(10))
-        }
-        root.addView(content, FrameLayout.LayoutParams(-1, -1))
-
-        player = PlayerView(this)
-        val speedCard = buildSpeedCard()
-        val clockCard = buildClockCard()
-
-        if (landscape) {
-            // [ player ][ velocidade ][ relógio ]
-            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            top.addView(player, LinearLayout.LayoutParams(0, -1, 1.5f).apply { marginEnd = dp(12) })
-            top.addView(speedCard, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(12) })
-            top.addView(clockCard, LinearLayout.LayoutParams(0, -1, 1f))
-            content.addView(top, LinearLayout.LayoutParams(-1, 0, 1f))
-        } else {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(speedCard, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(12) })
-            row.addView(clockCard, LinearLayout.LayoutParams(0, -1, 1f))
-            content.addView(row, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(12) })
-            content.addView(player, LinearLayout.LayoutParams(-1, 0, 1f))
-        }
-
-        // Dock de atalhos
-        dockRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-        }
-        val dockScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            isFillViewport = true
-            addView(dockRow, FrameLayout.LayoutParams(-2, -1))
-        }
-        cards.add(dockScroll)
-        content.addView(dockScroll, LinearLayout.LayoutParams(-1, dp(104)).apply { topMargin = dp(12) })
-
-        setContentView(root)
-        applyStyle()
-        buildDock()
-    }
-
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        cards.add(this)
-    }
-
-    private fun text(size: Float, bold: Boolean = false): TextView = TextView(this).apply {
-        textSize = size
-        gravity = Gravity.CENTER
-        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        setShadowLayer(dpf(3f), 0f, dpf(1f), 0x99000000.toInt())
-        texts.add(this)
-    }
-
-    private fun buildSpeedCard(): View {
-        val c = card()
-        c.addView(text(15f).apply { text = "Velocidade" })
-        speedText = text(64f, bold = true).apply { text = "--" }
-        c.addView(speedText)
-        c.addView(text(16f).apply { text = "km/h" })
-        return c
-    }
-
-    private fun buildClockCard(): View {
-        val c = card()
-        val time = TextClock(this).apply {
-            format24Hour = "HH:mm"
-            format12Hour = "HH:mm"
-            textSize = 60f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setShadowLayer(dpf(3f), 0f, dpf(1f), 0x99000000.toInt())
-        }
-        val date = TextClock(this).apply {
-            format24Hour = "EEE, d 'de' MMM"
-            format12Hour = "EEE, d 'de' MMM"
-            textSize = 18f
-            gravity = Gravity.CENTER
-            setShadowLayer(dpf(3f), 0f, dpf(1f), 0x99000000.toInt())
-        }
-        texts.add(time)
-        texts.add(date)
-        c.addView(time)
-        c.addView(date)
-        return c
-    }
-
-    /** Cores e transparências vêm das mesmas configurações do player. */
-    private fun applyStyle() {
-        val st = StyleStore.load(this)
-        val bg = WidgetRenderer.tint(st.bgColor, st.bgTransparency)
-        for (v in cards) {
-            v.background = GradientDrawable().apply {
-                setColor(bg)
-                cornerRadius = dpf(18f)
+        // Moldura: imagem de fundo com cantos arredondados + borda
+        frame = FrameLayout(this)
+        root.addView(frame, FrameLayout.LayoutParams(-1, -1).apply {
+            setMargins(dp(8), dp(8), dp(8), dp(8))
+        })
+        val radius = dpf(22f)
+        frame.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, radius)
             }
         }
+        frame.clipToOutline = true
+
+        background = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(0xFF000000.toInt())
+        }
+        frame.addView(background, FrameLayout.LayoutParams(-1, -1))
+
+        // Escurece a parte de baixo para o texto e os botões ficarem legíveis
+        frame.addView(View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xB3000000.toInt(), 0x00000000)
+            )
+        }, FrameLayout.LayoutParams(-1, dp(150), Gravity.BOTTOM))
+
+        // Toque longo no fundo abre todos os apps
+        frame.isLongClickable = true
+        frame.setOnLongClickListener { openAllApps(); true }
+
+        // ---- topo esquerdo: desligar a tela
+        val power = iconButton(IconButton.Kind.POWER, filled = true)
+        power.setOnClickListener { startActivity(Intent(this, ScreenOffActivity::class.java)) }
+        power.contentDescription = "Desligar a tela"
+        frame.addView(power, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.START).apply {
+            setMargins(dp(14), dp(14), 0, 0)
+        })
+
+        // ---- topo direito: configurações (pequeno)
+        val gear = iconButton(IconButton.Kind.GEAR, filled = false)
+        gear.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        gear.contentDescription = getString(R.string.cd_settings)
+        frame.addView(gear, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(16), dp(16), 0)
+        })
+
+        // ---- topo centro: relógio e data (toque abre todos os apps)
+        val clockBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setOnClickListener { openAllApps() }
+        }
+        clockBox.addView(TextClock(this).apply {
+            format24Hour = "HH:mm"
+            format12Hour = "HH:mm"
+            textSize = 52f
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            shadow(this)
+        })
+        clockBox.addView(TextClock(this).apply {
+            format24Hour = "EEEE, d 'de' MMMM"
+            format12Hour = "EEEE, d 'de' MMMM"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            shadow(this)
+        })
+        frame.addView(clockBox, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(6)
+        })
+
+        // ---- lateral esquerda: 3 atalhos
+        val slots = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        for (i in 0 until LauncherPrefs.SLOT_COUNT) {
+            val slot = FrameLayout(this)
+            slot.setOnClickListener { onSlotClick(i) }
+            slot.setOnLongClickListener { onSlotLongClick(i); true }
+            slotViews.add(slot)
+            slots.addView(slot, LinearLayout.LayoutParams(dp(68), dp(68)).apply {
+                setMargins(0, dp(7), 0, dp(7))
+            })
+        }
+        frame.addView(slots, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply {
+            leftMargin = dp(16)
+        })
+
+        // ---- base: [espaço] [Vol- ⏮ ▶ ⏭ Vol+] [faixa / álbum]
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(dp(16), 0, dp(20), dp(16))
+        }
+        bottom.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun control(kind: IconButton.Kind, size: Int, action: () -> Unit): IconButton {
+            val b = iconButton(kind, filled = true)
+            b.setOnClickListener {
+                action()
+                b.postDelayed({ refreshMedia() }, 400)
+                b.postDelayed({ refreshMedia() }, 1200)
+            }
+            controls.addView(b, LinearLayout.LayoutParams(dp(size), dp(size)).apply {
+                setMargins(dp(7), 0, dp(7), 0)
+            })
+            return b
+        }
+        control(IconButton.Kind.VOL_DOWN, 54) { MediaActions.volume(this, up = false) }
+        control(IconButton.Kind.PREV, 58) { MediaActions.previous(this) }
+        playButton = control(IconButton.Kind.PLAY_PAUSE, 72) { MediaActions.playPause(this) }
+        playButton.accent = true
+        control(IconButton.Kind.NEXT, 58) { MediaActions.next(this) }
+        control(IconButton.Kind.VOL_UP, 54) { MediaActions.volume(this, up = true) }
+        bottom.addView(controls, LinearLayout.LayoutParams(-2, -2))
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END or Gravity.BOTTOM
+            setOnClickListener { openPlayerApp() }
+        }
+        titleText = text(19f, bold = true)
+        albumText = text(14f, bold = false).apply { alpha = 0.8f }
+        info.addView(titleText, LinearLayout.LayoutParams(-1, -2))
+        info.addView(albumText, LinearLayout.LayoutParams(-1, -2))
+        bottom.addView(info, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(16) })
+
+        frame.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+
+        // Moldura por cima de tudo (não recebe toques)
+        border = View(this).apply { isClickable = false; isFocusable = false }
+        frame.addView(border, FrameLayout.LayoutParams(-1, -1))
+
+        setContentView(root)
+        refreshAll()
+    }
+
+    private fun iconButton(kind: IconButton.Kind, filled: Boolean) =
+        IconButton(this, kind).also {
+            it.filled = filled
+            buttons.add(it)
+        }
+
+    private fun text(size: Float, bold: Boolean) = TextView(this).apply {
+        textSize = size
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        gravity = Gravity.END
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        shadow(this)
+    }
+
+    private fun shadow(t: TextView) {
+        t.setShadowLayer(dpf(3f), 0f, dpf(1f), 0xB3000000.toInt())
+        texts.add(t)
+    }
+
+    // ------------------------------------------------------------------ atualização
+
+    private fun refreshAll() {
+        val st = StyleStore.load(this)
         for (t in texts) t.setTextColor(st.textColor)
-        if (::player.isInitialized) player.refresh()
+        border.background = GradientDrawable().apply {
+            setColor(0x00000000)
+            cornerRadius = dpf(22f)
+            setStroke(dp(3), WidgetRenderer.tint(st.accentColor, 0, 0.85f))
+        }
+        for (b in buttons) b.invalidate()
+        loadBackground()
+        refreshSlots()
+        refreshMedia()
+    }
+
+    private fun refreshMedia() {
+        if (!::titleText.isInitialized) return
+        val np = MediaHub.displayState(this)
+        if (np.hasMedia) {
+            titleText.text = np.title ?: "Sem título"
+            albumText.text = np.album ?: np.artist ?: ""
+        } else {
+            titleText.text = "Nada tocando"
+            albumText.text = ""
+        }
+        playButton.playing = np.isPlaying
     }
 
     private fun loadBackground() {
@@ -224,133 +286,106 @@ class LauncherActivity : Activity() {
         if (key == bgShownFor) return
         bgShownFor = key
         val dm = resources.displayMetrics
-        val bmp = LauncherPrefs.loadBackground(this, dm.widthPixels, dm.heightPixels)
-        if (bmp != null) {
-            background.setImageBitmap(bmp)
-        } else {
-            background.setImageDrawable(
-                GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(0xFF1C2833.toInt(), 0xFF0B0F14.toInt())
-                )
-            )
-        }
+        background.setImageBitmap(LauncherPrefs.loadBackground(this, dm.widthPixels, dm.heightPixels))
     }
 
-    // ------------------------------------------------------------------ dock
+    // ------------------------------------------------------------------ atalhos
 
-    private fun buildDock() {
-        if (!::dockRow.isInitialized) return
-        dockRow.removeAllViews()
+    private fun refreshSlots() {
         val st = StyleStore.load(this)
         val pm = packageManager
-        for (cn in LauncherPrefs.favorites(this)) {
-            val (label, icon) = try {
-                val ai = pm.getActivityInfo(cn, 0)
-                ai.loadLabel(pm).toString() to ai.loadIcon(pm)
-            } catch (_: Exception) {
-                continue
+        slotViews.forEachIndexed { i, slot ->
+            slot.removeAllViews()
+            slot.background = GradientDrawable().apply {
+                setColor(WidgetRenderer.tint(st.buttonColor, st.buttonTransparency))
+                cornerRadius = dpf(16f)
             }
-            dockRow.addView(dockItem(label, st.textColor, {
-                setImageDrawable(icon)
-            }, onClick = { LauncherPrefs.launch(this, cn) }, onLong = { askRemove(cn, label) }))
+            val cn = LauncherPrefs.slot(this, i)
+            val icon = cn?.let { try { pm.getActivityInfo(it, 0).loadIcon(pm) } catch (_: Exception) { null } }
+            if (icon != null) {
+                slot.contentDescription = try { pm.getActivityInfo(cn!!, 0).loadLabel(pm) } catch (_: Exception) { null }
+                slot.addView(ImageView(this).apply { setImageDrawable(icon) },
+                    FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(9), dp(9), dp(9), dp(9)) })
+            } else {
+                slot.contentDescription = "Adicionar atalho"
+                slot.addView(IconButton(this, IconButton.Kind.PLUS).apply {
+                    filled = false
+                    isClickable = false
+                }, FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(14), dp(14), dp(14), dp(14)) })
+            }
         }
-        dockRow.addView(dockItem("Apps", st.textColor, {
-            setImageBitmap(appsIcon(st.iconColor))
-        }, onClick = { startActivity(Intent(this, AppDrawerActivity::class.java)) }, onLong = null))
-        dockRow.addView(dockItem("Configurações", st.textColor, {
-            setImageBitmap(gearIcon(st.iconColor))
-        }, onClick = { startActivity(Intent(this, SettingsActivity::class.java)) }, onLong = null))
     }
 
-    private fun dockItem(
-        label: String,
-        textColor: Int,
-        setIcon: ImageView.() -> Unit,
-        onClick: () -> Unit,
-        onLong: (() -> Unit)?
-    ): View {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(2), dp(10), dp(2))
-            isClickable = true
-            background = getDrawable(android.R.drawable.list_selector_background)
-            setOnClickListener { onClick() }
-            if (onLong != null) setOnLongClickListener { onLong(); true }
-        }
-        box.addView(ImageView(this).apply { setIcon() }, LinearLayout.LayoutParams(dp(54), dp(54)))
-        box.addView(TextView(this).apply {
-            text = label
-            textSize = 12f
-            maxLines = 1
-            setTextColor(textColor)
-            gravity = Gravity.CENTER
-            setShadowLayer(dpf(2f), 0f, dpf(1f), 0x99000000.toInt())
-        }, LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT))
-        return box
+    private fun onSlotClick(i: Int) {
+        val cn = LauncherPrefs.slot(this, i)
+        if (cn == null || !LauncherPrefs.launch(this, cn)) pickApp(i)
     }
 
-    private fun askRemove(cn: ComponentName, label: String) {
+    private fun onSlotLongClick(i: Int) {
+        if (LauncherPrefs.slot(this, i) == null) {
+            pickApp(i)
+            return
+        }
         AlertDialog.Builder(this)
-            .setMessage("Remover \"$label\" dos atalhos?")
-            .setPositiveButton("Remover") { _, _ -> LauncherPrefs.toggleFavorite(this, cn) }
-            .setNegativeButton("Cancelar", null)
+            .setTitle("Atalho ${i + 1}")
+            .setItems(arrayOf("Trocar app", "Remover atalho")) { _, which ->
+                if (which == 0) pickApp(i) else LauncherPrefs.setSlot(this, i, null)
+            }
             .show()
     }
 
-    private fun appsIcon(color: Int): Bitmap {
-        val s = dp(54)
-        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val c = Canvas(b)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        val step = s / 4f
-        for (i in 1..3) for (j in 1..3) c.drawCircle(step * i, step * j, s * 0.07f, p)
-        return b
+    private fun pickApp(i: Int) {
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            Intent(this, AppDrawerActivity::class.java).putExtra(AppDrawerActivity.EXTRA_PICK, true),
+            REQ_PICK + i
+        )
     }
 
-    private fun gearIcon(color: Int): Bitmap {
-        val s = dp(54)
-        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        WidgetRenderer.drawGear(Canvas(b), s / 2f, s / 2f, s * 0.36f, p)
-        return b
-    }
-
-    // ------------------------------------------------------------------ velocímetro
-
-    private fun startSpeed() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            speedText.text = "--"
-            return
+    @Deprecated("startActivityForResult por compatibilidade com Android 8")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val i = requestCode - REQ_PICK
+        if (i in 0 until LauncherPrefs.SLOT_COUNT && resultCode == RESULT_OK) {
+            val cn = data?.getStringExtra(AppDrawerActivity.EXTRA_COMPONENT)
+                ?.let { ComponentName.unflattenFromString(it) } ?: return
+            LauncherPrefs.setSlot(this, i, cn)
         }
-        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        locationManager = lm
+    }
+
+    /** Na primeira vez, preenche os atalhos com apps comuns que estiverem instalados. */
+    private fun initSlotsOnce() {
+        val p = getSharedPreferences("launcher", MODE_PRIVATE)
+        if (p.getBoolean("slots_init", false)) return
+        LauncherPrefs.favorites(this).take(LauncherPrefs.SLOT_COUNT).forEachIndexed { i, cn ->
+            LauncherPrefs.setSlot(this, i, cn)
+        }
+        p.edit().putBoolean("slots_init", true).apply()
+    }
+
+    // ------------------------------------------------------------------ abrir
+
+    private fun openAllApps() {
+        startActivity(Intent(this, AppDrawerActivity::class.java))
+    }
+
+    private fun openPlayerApp() {
         try {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener)
+            if (MediaHub.showingCarBluetooth(this)) {
+                packageManager.getLaunchIntentForPackage("com.autochips.bluetooth")?.let {
+                    startActivity(it)
+                    return
+                }
+            }
+            MediaHub.controller?.sessionActivity?.let { it.send(); return }
+            MediaHub.nowPlaying.packageName
+                ?.let { packageManager.getLaunchIntentForPackage(it) }
+                ?.let { startActivity(it) }
         } catch (_: Exception) {
-            speedText.text = "--"
         }
-    }
-
-    private fun stopSpeed() {
-        try {
-            locationManager?.removeUpdates(locationListener)
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun showSpeed(l: Location) {
-        val mps = if (l.hasSpeed()) l.speed else {
-            val prev = lastLocation
-            if (prev != null && l.time > prev.time) l.distanceTo(prev) / ((l.time - prev.time) / 1000f) else 0f
-        }
-        lastLocation = l
-        val kmh = (mps * 3.6f).roundToInt()
-        speedText.text = if (kmh < 2) "0" else kmh.toString()
     }
 
     companion object {
-        private const val REQ_LOCATION = 1
+        private const val REQ_PICK = 100
     }
 }
