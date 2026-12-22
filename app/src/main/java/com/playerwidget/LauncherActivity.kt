@@ -120,6 +120,11 @@ class LauncherActivity : Activity() {
         root.addView(frameView, FrameLayout.LayoutParams(-1, -1))
         val side = frameView.side.roundToInt()
 
+        // Grade padronizada: todas as distâncias saem destas três medidas
+        val unit = dp(UNIT_DP)          // espaçamento padrão entre elementos
+        val cell = dp(CELL_DP)          // tamanho dos atalhos e das células dos cantos
+        val edge = side + unit          // distância da borda interna da moldura
+
         // ---- relógio, dentro da aba de cima (toque abre todos os apps)
         clockText = TextClock(this).apply {
             format24Hour = "HH:mm"
@@ -155,31 +160,33 @@ class LauncherActivity : Activity() {
         speedBox.addView(speedText)
         speedBox.addView(speedUnit)
         root.addView(speedBox, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = side + frameView.topTabHeight.roundToInt() + dp(2)
+            topMargin = side + frameView.topTabHeight.roundToInt() + unit / 2
         })
 
         // ---- canto superior esquerdo: desligar a tela
         val power = accentButton(IconButton.Kind.POWER, ring = false)
         power.contentDescription = "Desligar a tela"
         power.setOnClickListener { startActivity(Intent(this, ScreenOffActivity::class.java)) }
-        root.addView(power, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.START).apply {
-            setMargins(side + dp(12), side + dp(10), 0, 0)
+        val powerSize = dp(POWER_DP)
+        root.addView(power, FrameLayout.LayoutParams(powerSize, powerSize, Gravity.TOP or Gravity.START).apply {
+            setMargins(edge + (cell - powerSize) / 2, edge + (cell - powerSize) / 2, 0, 0)
         })
 
         // ---- canto superior direito: configurações (pequeno)
         val gear = accentButton(IconButton.Kind.GEAR, ring = false)
         gear.contentDescription = getString(R.string.cd_settings)
         gear.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        root.addView(gear, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.TOP or Gravity.END).apply {
-            setMargins(0, side + dp(14), side + dp(14), 0)
+        val gearSize = dp(GEAR_DP)
+        root.addView(gear, FrameLayout.LayoutParams(gearSize, gearSize, Gravity.TOP or Gravity.END).apply {
+            setMargins(0, edge + (cell - gearSize) / 2, edge + (cell - gearSize) / 2, 0)
         })
 
         // ---- laterais: 3 atalhos de cada lado
-        root.addView(slotColumn(0), FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply {
-            leftMargin = side + dp(12)
+        root.addView(slotColumn(0, cell, unit), FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply {
+            leftMargin = edge
         })
-        root.addView(slotColumn(3), FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = side + dp(12)
+        root.addView(slotColumn(3, cell, unit), FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = edge
         })
 
         // ---- controles, dentro da aba de baixo
@@ -195,15 +202,16 @@ class LauncherActivity : Activity() {
                 b.postDelayed({ refreshMedia() }, 1200)
             }
             controls.addView(b, LinearLayout.LayoutParams(dp(size), dp(size)).apply {
-                setMargins(dp(6), 0, dp(6), 0)
+                setMargins(unit / 2, 0, unit / 2, 0)
             })
             return b
         }
-        control(IconButton.Kind.VOL_DOWN, 46, false) { MediaActions.volume(this, up = false) }
-        control(IconButton.Kind.PREV, 50, false) { MediaActions.previous(this) }
-        playButton = control(IconButton.Kind.PLAY_PAUSE, 60, true) { MediaActions.playPause(this) }
-        control(IconButton.Kind.NEXT, 50, false) { MediaActions.next(this) }
-        control(IconButton.Kind.VOL_UP, 46, false) { MediaActions.volume(this, up = true) }
+        // Todos os botões do mesmo tamanho; só o play/pausa é maior
+        control(IconButton.Kind.VOL_DOWN, BUTTON_DP, false) { MediaActions.volume(this, up = false) }
+        control(IconButton.Kind.PREV, BUTTON_DP, false) { MediaActions.previous(this) }
+        playButton = control(IconButton.Kind.PLAY_PAUSE, PLAY_DP, true) { MediaActions.playPause(this) }
+        control(IconButton.Kind.NEXT, BUTTON_DP, false) { MediaActions.next(this) }
+        control(IconButton.Kind.VOL_UP, BUTTON_DP, false) { MediaActions.volume(this, up = true) }
         root.addView(controls, FrameLayout.LayoutParams(
             frameView.bottomTabTop.roundToInt(), frameView.bottomTabHeight.roundToInt(),
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -212,18 +220,18 @@ class LauncherActivity : Activity() {
         // ---- canto inferior direito: faixa e álbum
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.END
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setOnClickListener { openPlayerApp() }
         }
         titleText = infoText(17f, bold = true)
         albumText = infoText(13f, bold = false).apply { alpha = 0.85f }
         info.addView(titleText, LinearLayout.LayoutParams(-1, -2))
         info.addView(albumText, LinearLayout.LayoutParams(-1, -2))
-        val infoWidth = ((resources.displayMetrics.widthPixels - frameView.bottomTabBottom) / 2f - side - dp(24))
+        val infoWidth = ((resources.displayMetrics.widthPixels - frameView.bottomTabBottom) / 2f - edge - unit)
             .roundToInt().coerceAtLeast(dp(120))
-        root.addView(info, FrameLayout.LayoutParams(infoWidth, -2, Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(0, 0, side + dp(14), side + dp(10))
-        })
+        root.addView(info, FrameLayout.LayoutParams(
+            infoWidth, frameView.bottomTabHeight.roundToInt(), Gravity.BOTTOM or Gravity.END
+        ).apply { setMargins(0, 0, edge, side) })
 
         setContentView(root)
         refreshAll()
@@ -245,7 +253,7 @@ class LauncherActivity : Activity() {
         setShadowLayer(dpf(3f), 0f, dpf(1f), 0xCC000000.toInt())
     }
 
-    private fun slotColumn(first: Int): LinearLayout {
+    private fun slotColumn(first: Int, cell: Int, unit: Int): LinearLayout {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -255,8 +263,8 @@ class LauncherActivity : Activity() {
             slot.setOnClickListener { onSlotClick(i) }
             slot.setOnLongClickListener { onSlotLongClick(i); true }
             slotViews.add(slot)
-            col.addView(slot, LinearLayout.LayoutParams(dp(60), dp(60)).apply {
-                setMargins(0, dp(7), 0, dp(7))
+            col.addView(slot, LinearLayout.LayoutParams(cell, cell).apply {
+                setMargins(0, unit / 2, 0, unit / 2)
             })
         }
         return col
@@ -318,7 +326,7 @@ class LauncherActivity : Activity() {
             slot.removeAllViews()
             slot.background = GradientDrawable().apply {
                 setColor(WidgetRenderer.tint(st.frameColor, 0, 0.85f))
-                cornerRadius = dpf(14f)
+                cornerRadius = dpf(18f)
                 setStroke(dp(2), st.frameLineColor)
             }
             val cn = LauncherPrefs.slot(this, i)
@@ -453,6 +461,14 @@ class LauncherActivity : Activity() {
     }
 
     companion object {
+        // Medidas padronizadas (dp)
+        private const val UNIT_DP = 16      // espaçamento padrão
+        private const val CELL_DP = 60      // atalhos e células dos cantos
+        private const val POWER_DP = 40     // botão desligar tela
+        private const val GEAR_DP = 32      // botão configurações (pequeno)
+        private const val BUTTON_DP = 52    // botões de controle
+        private const val PLAY_DP = 64      // botão play/pausa
+
         private const val REQ_PICK = 100
         private const val REQ_LOCATION = 1
     }

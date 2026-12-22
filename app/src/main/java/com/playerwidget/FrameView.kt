@@ -15,7 +15,7 @@ import android.view.View
  */
 class FrameView(context: Context) : View(context) {
 
-    var frameColor = 0xFF15181C.toInt()
+    var frameColor = 0xFF000000.toInt()
     var lineColor = 0xFF6B7177.toInt()
 
     private val d = resources.displayMetrics.density
@@ -25,19 +25,22 @@ class FrameView(context: Context) : View(context) {
     val side = dp(14f)
     val topTabTop = dp(300f)      // largura da aba de cima, junto da borda
     val topTabBottom = dp(210f)   // largura da aba de cima, na ponta
-    val topTabHeight = dp(64f)
+    val topTabHeight = dp(72f)
     val bottomTabBottom = dp(470f) // largura da aba de baixo, junto da borda
     val bottomTabTop = dp(380f)    // largura da aba de baixo, na ponta
-    val bottomTabHeight = dp(78f)
+    val bottomTabHeight = dp(72f)
+
+    /** Arredondamento de todos os cantos da moldura. */
+    val cornerRadius = dp(24f)
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        pathEffect = CornerPathEffect(dp(14f))
+        pathEffect = CornerPathEffect(dp(24f))
     }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(2.5f)
-        pathEffect = CornerPathEffect(dp(14f))
+        pathEffect = CornerPathEffect(dp(24f))
     }
 
     init {

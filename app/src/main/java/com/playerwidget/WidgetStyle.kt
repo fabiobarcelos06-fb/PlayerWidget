@@ -20,7 +20,7 @@ data class WidgetStyle(
     val offsetX: Int = 0,            // dp: + direita / - esquerda
     val offsetY: Int = 0,            // dp: + baixo / - cima
     // Launcher
-    val frameColor: Int = 0xFF15181C.toInt(),
+    val frameColor: Int = 0xFF000000.toInt(),
     val frameLineColor: Int = 0xFF6B7177.toInt(),
     val launcherButtonColor: Int = 0xFFFFA000.toInt(),
     val showSpeed: Boolean = true
