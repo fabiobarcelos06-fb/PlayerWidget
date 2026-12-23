@@ -32,6 +32,16 @@ class SettingsActivity : Activity() {
     private lateinit var accessText: TextView
     private lateinit var diagText: TextView
     private lateinit var audioText: TextView
+    private lateinit var bgThumb: ImageView
+    private lateinit var bgThumbText: TextView
+
+    /** Mostra a imagem de fundo salva (confirma que foi gravada). */
+    private fun refreshBgThumb() {
+        if (!::bgThumb.isInitialized) return
+        val bmp = if (LauncherPrefs.hasBackground(this)) LauncherPrefs.loadBackground(this, dp(400), dp(120)) else null
+        bgThumb.setImageBitmap(bmp)
+        bgThumbText.text = if (bmp != null) "Imagem de fundo salva (prévia acima)" else "Nenhuma imagem de fundo escolhida"
+    }
 
     private val palette = intArrayOf(
         0xFF000000.toInt(), 0xFF101418.toInt(), 0xFF26313B.toInt(), 0xFF455A64.toInt(),
@@ -224,6 +234,14 @@ class SettingsActivity : Activity() {
         box.addView(audioText)
 
         box.addView(header("Fundo e tela inicial"))
+        bgThumb = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(0xFF000000.toInt())
+        }
+        box.addView(bgThumb, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(4) })
+        bgThumbText = TextView(this).apply { textSize = 12f; setTextColor(0xFFAAB4BE.toInt()) }
+        box.addView(bgThumbText)
+        refreshBgThumb()
         box.addView(Button(this).apply {
             text = "Escolher imagem de fundo"
             setOnClickListener {
@@ -252,6 +270,7 @@ class SettingsActivity : Activity() {
             text = "Remover imagem de fundo"
             setOnClickListener {
                 LauncherPrefs.clearBackground(this@SettingsActivity)
+                refreshBgThumb()
                 Toast.makeText(this@SettingsActivity, "Imagem removida", Toast.LENGTH_SHORT).show()
             }
         })
@@ -278,6 +297,7 @@ class SettingsActivity : Activity() {
         if (requestCode == REQ_BG && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             val ok = LauncherPrefs.setBackground(this, uri)
+            refreshBgThumb()
             Toast.makeText(
                 this,
                 if (ok) "Imagem de fundo definida" else "Não foi possível usar essa imagem (${LauncherPrefs.lastError})",
