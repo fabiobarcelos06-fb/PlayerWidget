@@ -23,7 +23,14 @@ data class WidgetStyle(
     val frameColor: Int = 0xFF000000.toInt(),
     val frameLineColor: Int = 0xFF6B7177.toInt(),
     val launcherButtonColor: Int = 0xFFFFA000.toInt(),
-    val showSpeed: Boolean = true
+    val showSpeed: Boolean = true,
+    val clockColor: Int = 0xFFFFA000.toInt(),
+    val speedColor: Int = 0xFFFFA000.toInt(),
+    val launcherTextColor: Int = 0xFFFFFFFF.toInt(),
+    val visualizerColor: Int = 0xFFFFA000.toInt(),
+    val showVisualizer: Boolean = true,
+    val fullscreen: Boolean = true,
+    val bassBoost: Int = 0           // 0..100 %
 )
 
 object StyleStore {
@@ -50,7 +57,14 @@ object StyleStore {
             frameColor = p.getInt("frameColor", d.frameColor),
             frameLineColor = p.getInt("frameLineColor", d.frameLineColor),
             launcherButtonColor = p.getInt("launcherButtonColor", d.launcherButtonColor),
-            showSpeed = p.getBoolean("showSpeed", d.showSpeed)
+            showSpeed = p.getBoolean("showSpeed", d.showSpeed),
+            clockColor = p.getInt("clockColor", d.clockColor),
+            speedColor = p.getInt("speedColor", d.speedColor),
+            launcherTextColor = p.getInt("launcherTextColor", d.launcherTextColor),
+            visualizerColor = p.getInt("visualizerColor", d.visualizerColor),
+            showVisualizer = p.getBoolean("showVisualizer", d.showVisualizer),
+            fullscreen = p.getBoolean("fullscreen", d.fullscreen),
+            bassBoost = p.getInt("bassBoost", d.bassBoost)
         )
     }
 
@@ -74,6 +88,13 @@ object StyleStore {
             .putInt("frameLineColor", s.frameLineColor)
             .putInt("launcherButtonColor", s.launcherButtonColor)
             .putBoolean("showSpeed", s.showSpeed)
+            .putInt("clockColor", s.clockColor)
+            .putInt("speedColor", s.speedColor)
+            .putInt("launcherTextColor", s.launcherTextColor)
+            .putInt("visualizerColor", s.visualizerColor)
+            .putBoolean("showVisualizer", s.showVisualizer)
+            .putBoolean("fullscreen", s.fullscreen)
+            .putInt("bassBoost", s.bassBoost)
             .apply()
     }
 }

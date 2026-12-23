@@ -31,6 +31,7 @@ class SettingsActivity : Activity() {
     private lateinit var preview: ImageView
     private lateinit var accessText: TextView
     private lateinit var diagText: TextView
+    private lateinit var audioText: TextView
 
     private val palette = intArrayOf(
         0xFF000000.toInt(), 0xFF101418.toInt(), 0xFF26313B.toInt(), 0xFF455A64.toInt(),
@@ -71,7 +72,11 @@ class SettingsActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(32))
         }
 
-        // Prévia ao vivo, sobre um fundo "de papel de parede" para ver a transparência
+        // ===== 1) LAUNCHER — sempre visível, na tela principal
+        root.addView(launcherSection())
+
+        // ===== 2) WIDGET — aba recolhível
+        val widget = section(root, "Widget")
         preview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = GradientDrawable(
@@ -83,96 +88,142 @@ class SettingsActivity : Activity() {
                 if (r - l != oldR - oldL || b - t != oldB - oldT) renderPreview()
             }
         }
-        root.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)))
-
-        root.addView(Button(this).apply {
+        widget.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)))
+        widget.addView(Button(this).apply {
             text = "Adicionar widget à tela inicial"
             setOnClickListener { pinWidget() }
         })
 
-        root.addView(header("Informações da música"))
-        accessText = TextView(this).apply { textSize = 14f }
-        root.addView(accessText)
-        diagText = TextView(this).apply {
-            textSize = 12f
-            setTextColor(0xFFAAB4BE.toInt())
-            setPadding(0, dp(6), 0, dp(6))
-        }
-        root.addView(diagText)
-        root.addView(Button(this).apply {
-            text = "Abrir acesso às notificações"
-            setOnClickListener { openAccess() }
-        })
+        widget.addView(header("Tamanho"))
+        widget.addView(slider("Tamanho dos botões", 50, 130, st.buttonScale) { st = st.copy(buttonScale = it) })
+        widget.addView(slider("Arredondamento dos cantos", 0, 50, st.cornerRadius) { st = st.copy(cornerRadius = it) })
 
-        root.addView(carBluetoothSection())
-        root.addView(launcherSection())
+        widget.addView(header("Posição (ajuste fino dentro da área do widget)"))
+        widget.addView(slider("Horizontal (− esquerda / + direita)", -150, 150, st.offsetX, " dp") { st = st.copy(offsetX = it) })
+        widget.addView(slider("Vertical (− cima / + baixo)", -150, 150, st.offsetY, " dp") { st = st.copy(offsetY = it) })
 
-        root.addView(header("Tamanho"))
-        root.addView(slider("Tamanho dos botões", 50, 130, st.buttonScale) {
-            st = st.copy(buttonScale = it)
-        })
-        root.addView(slider("Arredondamento dos cantos", 0, 50, st.cornerRadius) {
-            st = st.copy(cornerRadius = it)
-        })
+        widget.addView(header("Transparência"))
+        widget.addView(slider("Transparência do fundo", 0, 100, st.bgTransparency) { st = st.copy(bgTransparency = it) })
+        widget.addView(slider("Transparência dos botões", 0, 100, st.buttonTransparency) { st = st.copy(buttonTransparency = it) })
+        widget.addView(slider("Transparência dos ícones", 0, 90, st.iconTransparency) { st = st.copy(iconTransparency = it) })
 
-        root.addView(header("Posição (ajuste fino dentro da área do widget)"))
-        root.addView(slider("Horizontal (− esquerda / + direita)", -150, 150, st.offsetX, " dp") {
-            st = st.copy(offsetX = it)
-        })
-        root.addView(slider("Vertical (− cima / + baixo)", -150, 150, st.offsetY, " dp") {
-            st = st.copy(offsetY = it)
-        })
+        widget.addView(header("Cores do widget"))
+        widget.addView(colorRow("Fundo", st.bgColor) { st = st.copy(bgColor = it) })
+        widget.addView(colorRow("Botões e painel", st.buttonColor) { st = st.copy(buttonColor = it) })
+        widget.addView(colorRow("Botão Play/Pausa", st.accentColor) { st = st.copy(accentColor = it) })
+        widget.addView(colorRow("Ícones", st.iconColor) { st = st.copy(iconColor = it) })
+        widget.addView(colorRow("Texto", st.textColor) { st = st.copy(textColor = it) })
 
-        root.addView(header("Transparência"))
-        root.addView(slider("Transparência do fundo", 0, 100, st.bgTransparency) {
-            st = st.copy(bgTransparency = it)
-        })
-        root.addView(slider("Transparência dos botões", 0, 100, st.buttonTransparency) {
-            st = st.copy(buttonTransparency = it)
-        })
-        root.addView(slider("Transparência dos ícones", 0, 90, st.iconTransparency) {
-            st = st.copy(iconTransparency = it)
-        })
+        widget.addView(header("Exibição"))
+        widget.addView(toggle("Mostrar capa do álbum", st.showArt) { st = st.copy(showArt = it) })
+        widget.addView(toggle("Mostrar nome do álbum", st.showAlbum) { st = st.copy(showAlbum = it) })
 
-        root.addView(header("Cores"))
-        root.addView(colorRow("Fundo", st.bgColor) { st = st.copy(bgColor = it) })
-        root.addView(colorRow("Botões e painel", st.buttonColor) { st = st.copy(buttonColor = it) })
-        root.addView(colorRow("Botão Play/Pausa", st.accentColor) { st = st.copy(accentColor = it) })
-        root.addView(colorRow("Ícones", st.iconColor) { st = st.copy(iconColor = it) })
-        root.addView(colorRow("Texto", st.textColor) { st = st.copy(textColor = it) })
-
-        root.addView(header("Exibição"))
-        root.addView(toggle("Mostrar capa do álbum", st.showArt) { st = st.copy(showArt = it) })
-        root.addView(toggle("Mostrar nome do álbum", st.showAlbum) { st = st.copy(showAlbum = it) })
-
-        root.addView(Button(this).apply {
-            text = "Restaurar padrão"
+        widget.addView(Button(this).apply {
+            text = "Restaurar padrão do widget"
             setOnClickListener {
-                st = WidgetStyle()
+                // Volta só o widget ao padrão; o launcher fica como está
+                val d = WidgetStyle()
+                st = d.copy(
+                    frameColor = st.frameColor, frameLineColor = st.frameLineColor,
+                    launcherButtonColor = st.launcherButtonColor, clockColor = st.clockColor,
+                    speedColor = st.speedColor, launcherTextColor = st.launcherTextColor,
+                    visualizerColor = st.visualizerColor, showSpeed = st.showSpeed,
+                    showVisualizer = st.showVisualizer, fullscreen = st.fullscreen,
+                    bassBoost = st.bassBoost
+                )
                 commit()
                 buildUi()
             }
         })
 
+        // ===== 3) MÚSICA E BLUETOOTH — aba recolhível
+        val music = section(root, "Música e Bluetooth")
+        music.addView(header("Informações da música"))
+        accessText = TextView(this).apply { textSize = 14f }
+        music.addView(accessText)
+        diagText = TextView(this).apply {
+            textSize = 12f
+            setTextColor(0xFFAAB4BE.toInt())
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        music.addView(diagText)
+        music.addView(Button(this).apply {
+            text = "Abrir acesso às notificações"
+            setOnClickListener { openAccess() }
+        })
+        music.addView(carBluetoothSection())
+
         setContentView(ScrollView(this).apply { addView(root) })
         refreshAccess()
+    }
+
+    /** Título grande que abre e fecha uma aba. Retorna o conteúdo da aba (começa fechada). */
+    private fun section(parent: LinearLayout, title: String): LinearLayout {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(8), dp(4), dp(4), dp(12))
+        }
+        val head = TextView(this).apply {
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = GradientDrawable().apply {
+                setColor(0xFF1E252C.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+        }
+        fun label() {
+            head.text = (if (body.visibility == View.VISIBLE) "▾   " else "▸   ") + title
+        }
+        label()
+        head.setOnClickListener {
+            body.visibility = if (body.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            label()
+        }
+        parent.addView(head, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
+        parent.addView(body, LinearLayout.LayoutParams(-1, -2))
+        return body
+    }
+
+    /** Título de grupo da tela principal (launcher). */
+    private fun bigHeader(text: String) = TextView(this).apply {
+        this.text = text
+        textSize = 22f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(0xFFFFFFFF.toInt())
+        setPadding(0, dp(8), 0, dp(4))
     }
 
     /** Opções do launcher: imagem de fundo e definir como tela inicial. */
     private fun launcherSection(): View {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(header("Launcher (tela inicial)"))
-        box.addView(TextView(this).apply {
-            textSize = 13f
-            text = "O Player Launcher usa as mesmas cores e transparências do player. " +
-                "Para usá-lo, defina-o como tela inicial padrão."
-        })
-        box.addView(colorRow("Cor da moldura", st.frameColor) { st = st.copy(frameColor = it) })
-        box.addView(colorRow("Cor da linha da moldura", st.frameLineColor) { st = st.copy(frameLineColor = it) })
-        box.addView(colorRow("Cor dos botões, relógio e velocidade", st.launcherButtonColor) {
-            st = st.copy(launcherButtonColor = it)
-        })
+        box.addView(bigHeader("Launcher"))
+
+        box.addView(header("Cores"))
+        box.addView(colorRow("Moldura", st.frameColor) { st = st.copy(frameColor = it) })
+        box.addView(colorRow("Linha da moldura", st.frameLineColor) { st = st.copy(frameLineColor = it) })
+        box.addView(colorRow("Botões", st.launcherButtonColor) { st = st.copy(launcherButtonColor = it) })
+        box.addView(colorRow("Relógio", st.clockColor) { st = st.copy(clockColor = it) })
+        box.addView(colorRow("Velocidade", st.speedColor) { st = st.copy(speedColor = it) })
+        box.addView(colorRow("Texto (faixa e álbum)", st.launcherTextColor) { st = st.copy(launcherTextColor = it) })
+        box.addView(colorRow("Visualizador", st.visualizerColor) { st = st.copy(visualizerColor = it) })
+
+        box.addView(header("Exibição"))
+        box.addView(toggle("Tela cheia (esconder a barra de cima)", st.fullscreen) { st = st.copy(fullscreen = it) })
         box.addView(toggle("Mostrar velocidade (GPS)", st.showSpeed) { st = st.copy(showSpeed = it) })
+        box.addView(toggle("Mostrar visualizador de 16 bandas", st.showVisualizer) { st = st.copy(showVisualizer = it) })
+
+        box.addView(header("Áudio"))
+        box.addView(slider("Banho de grave", 0, 100, st.bassBoost) { st = st.copy(bassBoost = it) })
+        audioText = TextView(this).apply {
+            textSize = 12f
+            setTextColor(0xFFAAB4BE.toInt())
+        }
+        box.addView(audioText)
+
+        box.addView(header("Fundo e tela inicial"))
         box.addView(Button(this).apply {
             text = "Escolher imagem de fundo"
             setOnClickListener {
@@ -367,6 +418,8 @@ class SettingsActivity : Activity() {
 
     private fun commit() {
         StyleStore.save(this, st)
+        AudioFx.apply(this)
+        refreshAccess()
         renderPreview()
         WidgetUpdater.updateAll(this)
     }
@@ -383,6 +436,11 @@ class SettingsActivity : Activity() {
     }
 
     private fun refreshAccess() {
+        if (::audioText.isInitialized) {
+            audioText.text = AudioFx.status + "\n" + VisualizerView.status +
+                "\nO grave e o visualizador atuam no áudio do aparelho. Na central, o som do celular " +
+                "pelo Bluetooth só é afetado se passar pelo áudio do Android."
+        }
         if (!::accessText.isInitialized) return
         if (::diagText.isInitialized) {
             val svc = if (MediaHub.listenerConnected) "conectado" else "NÃO conectado (reinicie o aparelho ou desligue e ligue o acesso)"

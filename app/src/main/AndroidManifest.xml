@@ -6,6 +6,11 @@
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />
 
+    <!-- Visualizador de 16 bandas (o Android exige a permissão de microfone para ler a saída de áudio)
+         e banho de grave na saída geral de áudio -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
     <!-- Velocímetro do launcher (GPS) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 

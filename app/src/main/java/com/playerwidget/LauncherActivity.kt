@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -41,6 +42,8 @@ class LauncherActivity : Activity() {
     private lateinit var titleText: TextView
     private lateinit var albumText: TextView
     private lateinit var playButton: IconButton
+    private lateinit var visualizer: VisualizerView
+
     private val accentButtons = mutableListOf<IconButton>()
     private val slotViews = mutableListOf<FrameLayout>()
     private var bgShownFor = ""
@@ -48,7 +51,7 @@ class LauncherActivity : Activity() {
     private var locationManager: LocationManager? = null
     private var lastLocation: Location? = null
     private var speedRunning = false
-    private var askedLocation = false
+    private var askedPermissions = false
 
     private val bus = Runnable { refreshAll() }
 
@@ -83,12 +86,37 @@ class LauncherActivity : Activity() {
         super.onResume()
         UiBus.add(bus)
         CarBluetooth.start(this)
+        AudioFx.apply(this)
         refreshAll()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyFullscreen()
+    }
+
+    /** Tela cheia: esconde a barra de status (internet, localização, hora) e a de navegação. */
+    private fun applyFullscreen() {
+        val fs = StyleStore.load(this).fullscreen
+        @Suppress("DEPRECATION")
+        if (fs) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        }
     }
 
     override fun onPause() {
         UiBus.remove(bus)
         stopSpeed()
+        if (::visualizer.isInitialized) visualizer.stop()
         super.onPause()
     }
 
@@ -97,7 +125,10 @@ class LauncherActivity : Activity() {
     override fun onBackPressed() {}
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (requestCode == REQ_LOCATION) updateSpeedState()
+        if (requestCode == REQ_PERMS) {
+            updateSpeedState()
+            updateVisualizerState()
+        }
     }
 
     // ------------------------------------------------------------------ montagem
@@ -189,6 +220,12 @@ class LauncherActivity : Activity() {
             rightMargin = edge
         })
 
+        // ---- visualizador de 16 bandas, acima da aba de baixo
+        visualizer = VisualizerView(this)
+        root.addView(visualizer, FrameLayout.LayoutParams(
+            frameView.bottomTabBottom.roundToInt(), dp(VISUALIZER_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = side + frameView.bottomTabHeight.roundToInt() + unit })
+
         // ---- controles, dentro da aba de baixo
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -279,21 +316,52 @@ class LauncherActivity : Activity() {
         frameView.lineColor = st.frameLineColor
         frameView.invalidate()
 
-        val accent = st.launcherButtonColor
-        clockText.setTextColor(accent)
-        speedText.setTextColor(accent)
-        speedUnit.setTextColor(accent)
+        clockText.setTextColor(st.clockColor)
+        speedText.setTextColor(st.speedColor)
+        speedUnit.setTextColor(st.speedColor)
         for (b in accentButtons) {
-            b.colorOverride = accent
+            b.colorOverride = st.launcherButtonColor
             b.invalidate()
         }
-        titleText.setTextColor(st.textColor)
-        albumText.setTextColor(st.textColor)
+        titleText.setTextColor(st.launcherTextColor)
+        albumText.setTextColor(st.launcherTextColor)
+        visualizer.barColor = st.visualizerColor
+        applyFullscreen()
 
         loadBackground()
         refreshSlots(st)
         refreshMedia()
+        requestMissingPermissions(st)
         updateSpeedState()
+        updateVisualizerState()
+    }
+
+    /** Pede de uma vez só as permissões que faltam (localização e/ou microfone). */
+    private fun requestMissingPermissions(st: WidgetStyle) {
+        if (askedPermissions) return
+        val need = mutableListOf<String>()
+        if (st.showSpeed && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (st.showVisualizer && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.RECORD_AUDIO)
+        if (need.isEmpty()) return
+        askedPermissions = true
+        requestPermissions(need.toTypedArray(), REQ_PERMS)
+    }
+
+    private fun updateVisualizerState() {
+        val show = StyleStore.load(this).showVisualizer
+        visualizer.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) {
+            visualizer.stop()
+            VisualizerView.status = "Visualizador: desligado"
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            VisualizerView.status = "Visualizador: falta a permissão de microfone"
+            return
+        }
+        visualizer.start()
     }
 
     private fun refreshMedia() {
@@ -404,10 +472,6 @@ class LauncherActivity : Activity() {
         }
         if (speedRunning) return
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            if (!askedLocation) {
-                askedLocation = true
-                requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), REQ_LOCATION)
-            }
             return
         }
         try {
@@ -468,8 +532,9 @@ class LauncherActivity : Activity() {
         private const val GEAR_DP = 32      // botão configurações (pequeno)
         private const val BUTTON_DP = 52    // botões de controle
         private const val PLAY_DP = 64      // botão play/pausa
+        private const val VISUALIZER_DP = 96 // altura do visualizador
 
         private const val REQ_PICK = 100
-        private const val REQ_LOCATION = 1
+        private const val REQ_PERMS = 1
     }
 }

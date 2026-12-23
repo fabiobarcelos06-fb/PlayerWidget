@@ -97,6 +97,7 @@ class MediaListenerService : NotificationListenerService() {
         super.onListenerConnected()
         MediaHub.listenerConnected = true
         CarBluetooth.start(this)
+        AudioFx.apply(this)
 
         val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         sessionManager = msm
