@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.io.File
@@ -107,26 +109,68 @@ object LauncherPrefs {
         }
     }
 
-    /** Copia a imagem escolhida para o app (reduzida para no máximo 1920 px). */
-    fun setBackground(ctx: Context, uri: Uri): Boolean = try {
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
-        var s = 1
-        while (max(o.outWidth, o.outHeight) / s > 1920) s *= 2
-        val bmp = ctx.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s })
+    /** Último erro ao definir o fundo (para mostrar ao usuário). */
+    @Volatile var lastError: String = ""
+
+    /**
+     * Copia a imagem escolhida para o app, reduzida para no máximo 1920 px.
+     * No Android 9+ usa o ImageDecoder (lê JPEG, PNG, WebP e HEIC e já corrige a rotação da foto).
+     */
+    fun setBackground(ctx: Context, uri: Uri): Boolean {
+        lastError = ""
+        val bmp: Bitmap? = try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                val src = ImageDecoder.createSource(ctx.contentResolver, uri)
+                ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val w = info.size.width
+                    val h = info.size.height
+                    val k = 1920f / max(w, h)
+                    if (k < 1f) decoder.setTargetSize((w * k).toInt().coerceAtLeast(1), (h * k).toInt().coerceAtLeast(1))
+                }
+            } else {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+                var s = 1
+                while (max(o.outWidth, o.outHeight) / s > 1920) s *= 2
+                ctx.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s })
+                }
+            }
+        } catch (e: Throwable) {
+            lastError = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+            null
         }
-        if (bmp == null) false else {
-            bgFile(ctx).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        if (bmp == null) {
+            if (lastError.isEmpty()) lastError = "formato de imagem não reconhecido"
+            return false
+        }
+        return try {
+            val tmp = File(ctx.filesDir, "$BG_FILE.tmp")
+            tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            val dst = bgFile(ctx)
+            dst.delete()
+            tmp.renameTo(dst)
+            bgVersion++
             UiBus.notifyChanged()
             true
+        } catch (e: Throwable) {
+            lastError = e.javaClass.simpleName
+            false
         }
-    } catch (_: Throwable) {
-        false
+    }
+
+    /** Muda a cada imagem nova, para o launcher saber que precisa recarregar. */
+    @Volatile var bgVersion = 0
+
+    fun backgroundKey(ctx: Context): String {
+        val f = bgFile(ctx)
+        return if (f.exists()) "img:${f.lastModified()}:${f.length()}:$bgVersion" else "none"
     }
 
     fun clearBackground(ctx: Context) {
         bgFile(ctx).delete()
+        bgVersion++
         UiBus.notifyChanged()
     }
 

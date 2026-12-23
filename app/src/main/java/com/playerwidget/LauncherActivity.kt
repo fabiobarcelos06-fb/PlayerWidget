@@ -378,8 +378,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun loadBackground() {
-        val key = if (LauncherPrefs.hasBackground(this))
-            "img:" + java.io.File(filesDir, "launcher_bg.jpg").lastModified() else "none"
+        val key = LauncherPrefs.backgroundKey(this)
         if (key == bgShownFor) return
         bgShownFor = key
         val dm = resources.displayMetrics

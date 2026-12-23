@@ -227,12 +227,24 @@ class SettingsActivity : Activity() {
         box.addView(Button(this).apply {
             text = "Escolher imagem de fundo"
             setOnClickListener {
-                val i = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
-                    .addCategory(Intent.CATEGORY_OPENABLE)
+                // Android 13+: seletor de fotos do sistema; antes disso, o seletor de arquivos
+                val pick = if (android.os.Build.VERSION.SDK_INT >= 33)
+                    Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
+                else
+                    Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
                 try {
-                    startActivityForResult(Intent.createChooser(i, "Escolher imagem"), REQ_BG)
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(pick, REQ_BG)
                 } catch (_: Exception) {
-                    Toast.makeText(this@SettingsActivity, "Nenhum app de imagens encontrado", Toast.LENGTH_LONG).show()
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(
+                            Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), "Escolher imagem"),
+                            REQ_BG
+                        )
+                    } catch (_: Exception) {
+                        Toast.makeText(this@SettingsActivity, "Nenhum app de imagens encontrado", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         })
@@ -268,7 +280,7 @@ class SettingsActivity : Activity() {
             val ok = LauncherPrefs.setBackground(this, uri)
             Toast.makeText(
                 this,
-                if (ok) "Imagem de fundo definida" else "Não foi possível usar essa imagem",
+                if (ok) "Imagem de fundo definida" else "Não foi possível usar essa imagem (${LauncherPrefs.lastError})",
                 Toast.LENGTH_LONG
             ).show()
         }
