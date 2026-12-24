@@ -33,6 +33,22 @@ class SettingsActivity : Activity() {
     private lateinit var diagText: TextView
     private lateinit var audioText: TextView
     private lateinit var bgThumb: ImageView
+    private lateinit var screenOffText: TextView
+    private lateinit var screenOffButton: Button
+
+    private fun refreshScreenOff() {
+        if (!::screenOffText.isInitialized) return
+        if (ScreenOff.isEnabled(this)) {
+            screenOffText.text = "✓ Apagar a tela por completo: ativado. O botão desligar apaga a tela " +
+                "inteira (luz de fundo também); a música continua. Para acender, use o botão físico da central. " +
+                "Antes de desinstalar o app, desative aqui."
+            screenOffButton.text = "Desativar apagar por completo"
+        } else {
+            screenOffText.text = "O botão desligar mostra uma tela preta com brilho mínimo (toque para voltar). " +
+                "Para apagar a tela por completo, como no launcher original, ative a permissão abaixo."
+            screenOffButton.text = "Ativar apagar a tela por completo"
+        }
+    }
     private lateinit var bgThumbText: TextView
 
     /** Mostra a imagem de fundo salva (confirma que foi gravada). */
@@ -58,6 +74,7 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        refreshScreenOff()
         CarBluetooth.start(this)
         refreshAccess()
         if (MediaHub.hasNotificationAccess(this)) {
@@ -139,7 +156,10 @@ class SettingsActivity : Activity() {
                     speedColor = st.speedColor, launcherTextColor = st.launcherTextColor,
                     visualizerColor = st.visualizerColor, showSpeed = st.showSpeed,
                     showVisualizer = st.showVisualizer, fullscreen = st.fullscreen,
-                    bassBoost = st.bassBoost
+                    bassBoost = st.bassBoost, showClock = st.showClock, showDate = st.showDate,
+                    lClock = st.lClock, lDate = st.lDate, lSpeed = st.lSpeed, lUnit = st.lUnit,
+                    lText = st.lText, lIcons = st.lIcons, lTiles = st.lTiles, lPlay = st.lPlay,
+                    lPlayIcon = st.lPlayIcon, lVisualizer = st.lVisualizer
                 )
                 commit()
                 buildUi()
@@ -211,19 +231,37 @@ class SettingsActivity : Activity() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(bigHeader("Launcher"))
 
-        box.addView(header("Cores"))
-        box.addView(colorRow("Moldura", st.frameColor) { st = st.copy(frameColor = it) })
-        box.addView(colorRow("Linha da moldura", st.frameLineColor) { st = st.copy(frameLineColor = it) })
-        box.addView(colorRow("Botões", st.launcherButtonColor) { st = st.copy(launcherButtonColor = it) })
-        box.addView(colorRow("Relógio", st.clockColor) { st = st.copy(clockColor = it) })
-        box.addView(colorRow("Velocidade", st.speedColor) { st = st.copy(speedColor = it) })
-        box.addView(colorRow("Texto (faixa e álbum)", st.launcherTextColor) { st = st.copy(launcherTextColor = it) })
-        box.addView(colorRow("Visualizador", st.visualizerColor) { st = st.copy(visualizerColor = it) })
-
-        box.addView(header("Exibição"))
+        box.addView(header("Mostrar na tela"))
+        box.addView(toggle("Relógio", st.showClock) { st = st.copy(showClock = it) })
+        box.addView(toggle("Data", st.showDate) { st = st.copy(showDate = it) })
+        box.addView(toggle("Velocidade (GPS)", st.showSpeed) { st = st.copy(showSpeed = it) })
+        box.addView(toggle("Visualizador de 16 bandas", st.showVisualizer) { st = st.copy(showVisualizer = it) })
         box.addView(toggle("Tela cheia (esconder a barra de cima)", st.fullscreen) { st = st.copy(fullscreen = it) })
-        box.addView(toggle("Mostrar velocidade (GPS)", st.showSpeed) { st = st.copy(showSpeed = it) })
-        box.addView(toggle("Mostrar visualizador de 16 bandas", st.showVisualizer) { st = st.copy(showVisualizer = it) })
+
+        box.addView(header("Cores"))
+        box.addView(colorRow("Relógio", st.lClock) { st = st.copy(lClock = it) })
+        box.addView(colorRow("Data", st.lDate) { st = st.copy(lDate = it) })
+        box.addView(colorRow("Velocidade", st.lSpeed) { st = st.copy(lSpeed = it) })
+        box.addView(colorRow("Unidade (km/h)", st.lUnit) { st = st.copy(lUnit = it) })
+        box.addView(colorRow("Nome da música", st.lText) { st = st.copy(lText = it) })
+        box.addView(colorRow("Ícones e botões", st.lIcons) { st = st.copy(lIcons = it) })
+        box.addView(colorRow("Fundo dos atalhos e botões dos cantos", st.lTiles) { st = st.copy(lTiles = it) })
+        box.addView(colorRow("Botão Play/Pausa", st.lPlay) { st = st.copy(lPlay = it) })
+        box.addView(colorRow("Ícone do Play/Pausa", st.lPlayIcon) { st = st.copy(lPlayIcon = it) })
+        box.addView(colorRow("Visualizador", st.lVisualizer) { st = st.copy(lVisualizer = it) })
+
+        box.addView(header("Botão desligar a tela"))
+        screenOffText = TextView(this).apply { textSize = 13f }
+        box.addView(screenOffText)
+        screenOffButton = Button(this).apply {
+            setOnClickListener {
+                if (ScreenOff.isEnabled(this@SettingsActivity)) ScreenOff.disable(this@SettingsActivity)
+                else ScreenOff.requestEnable(this@SettingsActivity)
+                postDelayed({ refreshScreenOff() }, 600)
+            }
+        }
+        box.addView(screenOffButton)
+        refreshScreenOff()
 
         box.addView(header("Áudio"))
         box.addView(slider("Banho de grave", 0, 100, st.bassBoost) { st = st.copy(bassBoost = it) })

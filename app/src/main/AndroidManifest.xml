@@ -56,6 +56,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Administrador do dispositivo: só para apagar a tela (force-lock) -->
+        <receiver
+            android:name=".ScreenOffAdmin"
+            android:exported="true"
+            android:label="@string/admin_name"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <!-- "Desligar a tela": tela preta com brilho mínimo; toque para voltar -->
         <activity
             android:name=".ScreenOffActivity"

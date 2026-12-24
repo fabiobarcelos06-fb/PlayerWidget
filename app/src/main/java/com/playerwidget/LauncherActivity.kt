@@ -26,25 +26,35 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 /**
- * Tela inicial da central (Player Launcher), no estilo "moldura com abas":
- * relógio na aba de cima, velocidade logo abaixo, desligar tela no canto superior
- * esquerdo, configurações no canto superior direito, 3 atalhos em cada lateral,
- * controles na aba de baixo e faixa/álbum no canto inferior direito.
+ * Tela inicial da central (Player Launcher) — tema "Linha".
+ * Sem moldura e sem contornos; tudo simétrico numa grade fixa:
+ *
+ *   [⏻]                 17:18                 [⚙]
+ *                      QUI, 24 DEZ
+ *                          75
+ *   [app]                 KM/H                [app]
+ *   [app]                                     [app]
+ *   [app]                                     [app]
+ *                     Caribbean Blue
+ *                  Enya · Shepherd Moons
+ *            −    ⏮    ( ⏸ )    ⏭    +
  */
 class LauncherActivity : Activity() {
 
     private lateinit var background: ImageView
-    private lateinit var frameView: FrameView
+    private lateinit var clockBox: LinearLayout
     private lateinit var clockText: TextClock
+    private lateinit var dateText: TextClock
     private lateinit var speedBox: LinearLayout
     private lateinit var speedText: TextView
     private lateinit var speedUnit: TextView
     private lateinit var titleText: TextView
-    private lateinit var albumText: TextView
+    private lateinit var subText: TextView
     private lateinit var playButton: IconButton
     private lateinit var visualizer: VisualizerView
-
-    private val accentButtons = mutableListOf<IconButton>()
+    private val iconButtons = mutableListOf<IconButton>()
+    private val volButtons = mutableListOf<IconButton>()
+    private val cornerButtons = mutableListOf<View>()
     private val slotViews = mutableListOf<FrameLayout>()
     private var bgShownFor = ""
 
@@ -90,9 +100,27 @@ class LauncherActivity : Activity() {
         refreshAll()
     }
 
+    override fun onPause() {
+        UiBus.remove(bus)
+        stopSpeed()
+        if (::visualizer.isInitialized) visualizer.stop()
+        super.onPause()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) applyFullscreen()
+    }
+
+    /** "Voltar" não sai da tela inicial. */
+    @Deprecated("Tela inicial")
+    override fun onBackPressed() {}
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == REQ_PERMS) {
+            updateSpeedState()
+            updateVisualizerState()
+        }
     }
 
     /** Tela cheia: esconde a barra de status (internet, localização, hora) e a de navegação. */
@@ -113,221 +141,232 @@ class LauncherActivity : Activity() {
         }
     }
 
-    override fun onPause() {
-        UiBus.remove(bus)
-        stopSpeed()
-        if (::visualizer.isInitialized) visualizer.stop()
-        super.onPause()
-    }
-
-    /** "Voltar" não sai da tela inicial. */
-    @Deprecated("Tela inicial")
-    override fun onBackPressed() {}
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (requestCode == REQ_PERMS) {
-            updateSpeedState()
-            updateVisualizerState()
-        }
-    }
-
     // ------------------------------------------------------------------ montagem
 
     private fun buildUi() {
-        accentButtons.clear()
+        iconButtons.clear()
+        volButtons.clear()
+        cornerButtons.clear()
         slotViews.clear()
+
+        val padH = dp(PAD_H)
+        val padV = dp(PAD_V)
+        val col = dp(TILE)                // largura das colunas laterais
+        val corner = dp(CORNER)
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(0xFF000000.toInt())
-            // Toque longo no fundo abre todos os apps
             isLongClickable = true
-            setOnLongClickListener { openAllApps(); true }
+            setOnLongClickListener { openAllApps(); true }   // segurar no fundo: todos os apps
         }
-
         background = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         root.addView(background, FrameLayout.LayoutParams(-1, -1))
 
-        frameView = FrameView(this)
-        root.addView(frameView, FrameLayout.LayoutParams(-1, -1))
-        val side = frameView.side.roundToInt()
+        // ---- topo: botões dos cantos, centralizados sobre as colunas de atalhos
+        val headerH = dp(HEADER)
+        val power = cornerButton(IconButton.Kind.POWER, "Desligar a tela") { ScreenOff.turnOff(this) }
+        root.addView(power, FrameLayout.LayoutParams(corner, corner, Gravity.TOP or Gravity.START).apply {
+            leftMargin = padH + (col - corner) / 2
+            topMargin = padV + (headerH - corner) / 2
+        })
+        val gear = cornerButton(IconButton.Kind.GEAR, getString(R.string.cd_settings)) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        root.addView(gear, FrameLayout.LayoutParams(corner, corner, Gravity.TOP or Gravity.END).apply {
+            rightMargin = padH + (col - corner) / 2
+            topMargin = padV + (headerH - corner) / 2
+        })
 
-        // Grade padronizada: todas as distâncias saem destas três medidas
-        val unit = dp(UNIT_DP)          // espaçamento padrão entre elementos
-        val cell = dp(CELL_DP)          // tamanho dos atalhos e das células dos cantos
-        val edge = side + unit          // distância da borda interna da moldura
-
-        // ---- relógio, dentro da aba de cima (toque abre todos os apps)
-        clockText = TextClock(this).apply {
-            format24Hour = "HH:mm"
-            format12Hour = "HH:mm"
-            textSize = 34f
-            typeface = Typeface.DEFAULT_BOLD
+        // ---- topo centro: hora com a data pequena embaixo (toque abre todos os apps)
+        clockBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setOnClickListener { openAllApps() }
         }
-        root.addView(clockText, FrameLayout.LayoutParams(
-            frameView.topTabBottom.roundToInt(), frameView.topTabHeight.roundToInt(),
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ).apply { topMargin = side })
+        clockText = TextClock(this).apply {
+            format24Hour = "HH:mm"
+            format12Hour = "HH:mm"
+            textSize = 46f
+            typeface = Typeface.create("sans-serif-condensed-light", Typeface.NORMAL)
+            letterSpacing = 0.02f
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        dateText = TextClock(this).apply {
+            format24Hour = "EEE, d MMM"
+            format12Hour = "EEE, d MMM"
+            textSize = 12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.16f
+            isAllCaps = true
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        clockBox.addView(clockText)
+        clockBox.addView(dateText, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+        root.addView(clockBox, FrameLayout.LayoutParams(-2, headerH, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = padV
+        })
 
-        // ---- velocidade, logo abaixo da aba
+        // ---- velocidade, logo abaixo do relógio
         speedBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
         speedText = TextView(this).apply {
             text = "--"
-            textSize = 54f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 112f
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
             gravity = Gravity.CENTER
-            setShadowLayer(dpf(4f), 0f, dpf(1f), 0xCC000000.toInt())
+            includeFontPadding = false
         }
         speedUnit = TextView(this).apply {
-            text = "km/h"
+            text = "KM/H"
             textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.45f
             gravity = Gravity.CENTER
-            setShadowLayer(dpf(3f), 0f, dpf(1f), 0xCC000000.toInt())
         }
         speedBox.addView(speedText)
-        speedBox.addView(speedUnit)
+        speedBox.addView(speedUnit, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
         root.addView(speedBox, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = side + frameView.topTabHeight.roundToInt() + unit / 2
+            topMargin = padV + headerH + dp(22)
         })
 
-        // ---- canto superior esquerdo: desligar a tela
-        val power = accentButton(IconButton.Kind.POWER, ring = false)
-        power.contentDescription = "Desligar a tela"
-        power.setOnClickListener { startActivity(Intent(this, ScreenOffActivity::class.java)) }
-        val powerSize = dp(POWER_DP)
-        root.addView(power, FrameLayout.LayoutParams(powerSize, powerSize, Gravity.TOP or Gravity.START).apply {
-            setMargins(edge + (cell - powerSize) / 2, edge + (cell - powerSize) / 2, 0, 0)
+        // ---- atalhos: 3 de cada lado, centralizados na altura da tela
+        root.addView(slotColumn(0), FrameLayout.LayoutParams(col, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply {
+            leftMargin = padH
+        })
+        root.addView(slotColumn(3), FrameLayout.LayoutParams(col, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = padH
         })
 
-        // ---- canto superior direito: configurações (pequeno)
-        val gear = accentButton(IconButton.Kind.GEAR, ring = false)
-        gear.contentDescription = getString(R.string.cd_settings)
-        gear.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        val gearSize = dp(GEAR_DP)
-        root.addView(gear, FrameLayout.LayoutParams(gearSize, gearSize, Gravity.TOP or Gravity.END).apply {
-            setMargins(0, edge + (cell - gearSize) / 2, edge + (cell - gearSize) / 2, 0)
-        })
+        // ---- base: faixa e artista · controles
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setOnClickListener { openPlayerApp() }
+        }
+        titleText = TextView(this).apply {
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        subText = TextView(this).apply {
+            textSize = 14f
+            letterSpacing = 0.03f
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            alpha = 0.6f
+        }
+        footer.addView(titleText, LinearLayout.LayoutParams(dp(560), -2))
+        footer.addView(subText, LinearLayout.LayoutParams(dp(560), -2).apply { topMargin = dp(2) })
 
-        // ---- laterais: 3 atalhos de cada lado
-        root.addView(slotColumn(0, cell, unit), FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply {
-            leftMargin = edge
-        })
-        root.addView(slotColumn(3, cell, unit), FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = edge
-        })
-
-        // ---- visualizador de 16 bandas, acima da aba de baixo
-        visualizer = VisualizerView(this)
-        root.addView(visualizer, FrameLayout.LayoutParams(
-            frameView.bottomTabBottom.roundToInt(), dp(VISUALIZER_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        ).apply { bottomMargin = side + frameView.bottomTabHeight.roundToInt() + unit })
-
-        // ---- controles, dentro da aba de baixo
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }
-        fun control(kind: IconButton.Kind, size: Int, ring: Boolean, action: () -> Unit): IconButton {
-            val b = accentButton(kind, ring)
+        fun control(kind: IconButton.Kind, size: Int, label: String, action: () -> Unit): IconButton {
+            val b = IconButton(this, kind).apply {
+                filled = false
+                contentDescription = label
+            }
             b.setOnClickListener {
                 action()
                 b.postDelayed({ refreshMedia() }, 400)
                 b.postDelayed({ refreshMedia() }, 1200)
             }
-            controls.addView(b, LinearLayout.LayoutParams(dp(size), dp(size)).apply {
-                setMargins(unit / 2, 0, unit / 2, 0)
-            })
+            val lp = LinearLayout.LayoutParams(dp(size), dp(size))
+            if (controls.childCount > 0) lp.leftMargin = dp(CONTROL_GAP)
+            controls.addView(b, lp)
             return b
         }
-        // Todos os botões do mesmo tamanho; só o play/pausa é maior
-        control(IconButton.Kind.VOL_DOWN, BUTTON_DP, false) { MediaActions.volume(this, up = false) }
-        control(IconButton.Kind.PREV, BUTTON_DP, false) { MediaActions.previous(this) }
-        playButton = control(IconButton.Kind.PLAY_PAUSE, PLAY_DP, true) { MediaActions.playPause(this) }
-        control(IconButton.Kind.NEXT, BUTTON_DP, false) { MediaActions.next(this) }
-        control(IconButton.Kind.VOL_UP, BUTTON_DP, false) { MediaActions.volume(this, up = true) }
-        root.addView(controls, FrameLayout.LayoutParams(
-            frameView.bottomTabTop.roundToInt(), frameView.bottomTabHeight.roundToInt(),
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        ).apply { bottomMargin = side })
+        volButtons.add(control(IconButton.Kind.VOL_DOWN, VOL, "Diminuir volume") { MediaActions.volume(this, up = false) })
+        iconButtons.add(control(IconButton.Kind.PREV, SKIP, "Faixa anterior") { MediaActions.previous(this) })
+        playButton = control(IconButton.Kind.PLAY_PAUSE, PLAY, "Reproduzir ou pausar") { MediaActions.playPause(this) }
+        playButton.filled = true
+        iconButtons.add(control(IconButton.Kind.NEXT, SKIP, "Próxima faixa") { MediaActions.next(this) })
+        volButtons.add(control(IconButton.Kind.VOL_UP, VOL, "Aumentar volume") { MediaActions.volume(this, up = true) })
+        footer.addView(controls, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(14) })
 
-        // ---- canto inferior direito: faixa e álbum
-        val info = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setOnClickListener { openPlayerApp() }
-        }
-        titleText = infoText(17f, bold = true)
-        albumText = infoText(13f, bold = false).apply { alpha = 0.85f }
-        info.addView(titleText, LinearLayout.LayoutParams(-1, -2))
-        info.addView(albumText, LinearLayout.LayoutParams(-1, -2))
-        val infoWidth = ((resources.displayMetrics.widthPixels - frameView.bottomTabBottom) / 2f - edge - unit)
-            .roundToInt().coerceAtLeast(dp(120))
-        root.addView(info, FrameLayout.LayoutParams(
-            infoWidth, frameView.bottomTabHeight.roundToInt(), Gravity.BOTTOM or Gravity.END
-        ).apply { setMargins(0, 0, edge, side) })
+        root.addView(footer, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = padV
+        })
+
+        // ---- visualizador (opcional), no espaço entre a velocidade e a música
+        visualizer = VisualizerView(this)
+        root.addView(visualizer, FrameLayout.LayoutParams(dp(360), dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = padV + dp(PLAY) + dp(14) + dp(50) + dp(24)
+        })
 
         setContentView(root)
         refreshAll()
     }
 
-    private fun accentButton(kind: IconButton.Kind, ring: Boolean) =
-        IconButton(this, kind).also {
-            it.filled = false
-            it.ring = ring
-            accentButtons.add(it)
+    private fun cornerButton(kind: IconButton.Kind, label: String, onClick: () -> Unit): IconButton =
+        IconButton(this, kind).apply {
+            filled = false
+            iconScale = if (kind == IconButton.Kind.GEAR) 0.62f else 0.85f
+            contentDescription = label
+            setOnClickListener { onClick() }
+            cornerButtons.add(this)
         }
 
-    private fun infoText(size: Float, bold: Boolean) = TextView(this).apply {
-        textSize = size
-        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        gravity = Gravity.END
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-        setShadowLayer(dpf(3f), 0f, dpf(1f), 0xCC000000.toInt())
-    }
-
-    private fun slotColumn(first: Int, cell: Int, unit: Int): LinearLayout {
+    private fun slotColumn(first: Int): LinearLayout {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_HORIZONTAL
         }
         for (i in first until first + 3) {
             val slot = FrameLayout(this)
             slot.setOnClickListener { onSlotClick(i) }
             slot.setOnLongClickListener { onSlotLongClick(i); true }
             slotViews.add(slot)
-            col.addView(slot, LinearLayout.LayoutParams(cell, cell).apply {
-                setMargins(0, unit / 2, 0, unit / 2)
-            })
+            val lp = LinearLayout.LayoutParams(dp(TILE), dp(TILE))
+            if (i > first) lp.topMargin = dp(TILE_GAP)
+            col.addView(slot, lp)
         }
         return col
     }
 
     // ------------------------------------------------------------------ atualização
 
-    private fun refreshAll() {
-        if (!::frameView.isInitialized) return
-        val st = StyleStore.load(this)
-        frameView.frameColor = st.frameColor
-        frameView.lineColor = st.frameLineColor
-        frameView.invalidate()
+    private fun rounded(color: Int, radiusDp: Float) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dpf(radiusDp)
+    }
 
-        clockText.setTextColor(st.clockColor)
-        speedText.setTextColor(st.speedColor)
-        speedUnit.setTextColor(st.speedColor)
-        for (b in accentButtons) {
-            b.colorOverride = st.launcherButtonColor
+    private fun refreshAll() {
+        if (!::clockText.isInitialized) return
+        val st = StyleStore.load(this)
+
+        clockText.setTextColor(st.lClock)
+        dateText.setTextColor(st.lDate)
+        clockText.visibility = if (st.showClock) View.VISIBLE else View.GONE
+        dateText.visibility = if (st.showDate) View.VISIBLE else View.GONE
+        clockBox.visibility = if (st.showClock || st.showDate) View.VISIBLE else View.GONE
+
+        speedText.setTextColor(st.lSpeed)
+        speedUnit.setTextColor(st.lUnit)
+        titleText.setTextColor(st.lText)
+        subText.setTextColor(st.lText)
+
+        for (b in cornerButtons) {
+            b.background = rounded(st.lTiles, 14f)
+            (b as IconButton).colorOverride = WidgetRenderer.tint(st.lIcons, 0, 0.6f)
             b.invalidate()
         }
-        titleText.setTextColor(st.launcherTextColor)
-        albumText.setTextColor(st.launcherTextColor)
-        visualizer.barColor = st.visualizerColor
-        applyFullscreen()
+        for (b in iconButtons) { b.colorOverride = st.lIcons; b.invalidate() }
+        for (b in volButtons) { b.colorOverride = WidgetRenderer.tint(st.lIcons, 0, 0.7f); b.invalidate() }
+        playButton.fillOverride = st.lPlay
+        playButton.colorOverride = st.lPlayIcon
+        playButton.invalidate()
+        visualizer.barColor = st.lVisualizer
 
+        applyFullscreen()
         loadBackground()
         refreshSlots(st)
         refreshMedia()
@@ -336,43 +375,15 @@ class LauncherActivity : Activity() {
         updateVisualizerState()
     }
 
-    /** Pede de uma vez só as permissões que faltam (localização e/ou microfone). */
-    private fun requestMissingPermissions(st: WidgetStyle) {
-        if (askedPermissions) return
-        val need = mutableListOf<String>()
-        if (st.showSpeed && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-            need.add(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (st.showVisualizer && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-            need.add(Manifest.permission.RECORD_AUDIO)
-        if (need.isEmpty()) return
-        askedPermissions = true
-        requestPermissions(need.toTypedArray(), REQ_PERMS)
-    }
-
-    private fun updateVisualizerState() {
-        val show = StyleStore.load(this).showVisualizer
-        visualizer.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show) {
-            visualizer.stop()
-            VisualizerView.status = "Visualizador: desligado"
-            return
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            VisualizerView.status = "Visualizador: falta a permissão de microfone"
-            return
-        }
-        visualizer.start()
-    }
-
     private fun refreshMedia() {
         if (!::titleText.isInitialized) return
         val np = MediaHub.displayState(this)
         if (np.hasMedia) {
             titleText.text = np.title ?: "Sem título"
-            albumText.text = np.album ?: np.artist ?: ""
+            subText.text = listOfNotNull(np.artist, np.album).joinToString(" · ")
         } else {
             titleText.text = "Nada tocando"
-            albumText.text = ""
+            subText.text = ""
         }
         playButton.playing = np.isPlaying
     }
@@ -391,24 +402,20 @@ class LauncherActivity : Activity() {
         val pm = packageManager
         slotViews.forEachIndexed { i, slot ->
             slot.removeAllViews()
-            slot.background = GradientDrawable().apply {
-                setColor(WidgetRenderer.tint(st.frameColor, 0, 0.85f))
-                cornerRadius = dpf(18f)
-                setStroke(dp(2), st.frameLineColor)
-            }
+            slot.background = rounded(st.lTiles, 18f)
             val cn = LauncherPrefs.slot(this, i)
             val info = cn?.let { try { pm.getActivityInfo(it, 0) } catch (_: Exception) { null } }
             if (info != null) {
                 slot.contentDescription = info.loadLabel(pm)
                 slot.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(pm)) },
-                    FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(9), dp(9), dp(9), dp(9)) })
+                    FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(15), dp(15), dp(15), dp(15)) })
             } else {
                 slot.contentDescription = "Adicionar atalho"
                 slot.addView(IconButton(this, IconButton.Kind.PLUS).apply {
                     filled = false
                     isClickable = false
-                    colorOverride = st.frameLineColor
-                }, FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(14), dp(14), dp(14), dp(14)) })
+                    colorOverride = WidgetRenderer.tint(st.lIcons, 0, 0.4f)
+                }, FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(18), dp(18), dp(18), dp(18)) })
             }
         }
     }
@@ -460,7 +467,20 @@ class LauncherActivity : Activity() {
         p.edit().putBoolean("slots_init", true).apply()
     }
 
-    // ------------------------------------------------------------------ velocidade
+    // ------------------------------------------------------------------ permissões, velocidade, visualizador
+
+    /** Pede de uma vez só as permissões que faltam (localização e/ou microfone). */
+    private fun requestMissingPermissions(st: WidgetStyle) {
+        if (askedPermissions) return
+        val need = mutableListOf<String>()
+        if (st.showSpeed && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (st.showVisualizer && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.RECORD_AUDIO)
+        if (need.isEmpty()) return
+        askedPermissions = true
+        requestPermissions(need.toTypedArray(), REQ_PERMS)
+    }
 
     private fun updateSpeedState() {
         val show = StyleStore.load(this).showSpeed
@@ -470,9 +490,7 @@ class LauncherActivity : Activity() {
             return
         }
         if (speedRunning) return
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            return
-        }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         try {
             val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
             locationManager = lm
@@ -501,6 +519,21 @@ class LauncherActivity : Activity() {
         speedText.text = if (kmh < 2) "0" else kmh.toString()
     }
 
+    private fun updateVisualizerState() {
+        val show = StyleStore.load(this).showVisualizer
+        visualizer.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) {
+            visualizer.stop()
+            VisualizerView.status = "Visualizador: desligado"
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            VisualizerView.status = "Visualizador: falta a permissão de microfone"
+            return
+        }
+        visualizer.start()
+    }
+
     // ------------------------------------------------------------------ abrir
 
     private fun openAllApps() {
@@ -524,14 +557,17 @@ class LauncherActivity : Activity() {
     }
 
     companion object {
-        // Medidas padronizadas (dp)
-        private const val UNIT_DP = 16      // espaçamento padrão
-        private const val CELL_DP = 60      // atalhos e células dos cantos
-        private const val POWER_DP = 40     // botão desligar tela
-        private const val GEAR_DP = 32      // botão configurações (pequeno)
-        private const val BUTTON_DP = 52    // botões de controle
-        private const val PLAY_DP = 64      // botão play/pausa
-        private const val VISUALIZER_DP = 96 // altura do visualizador
+        // Grade do tema "Linha" (dp)
+        private const val PAD_H = 40        // margem lateral
+        private const val PAD_V = 28        // margem de cima e de baixo
+        private const val HEADER = 72       // altura da faixa do relógio
+        private const val TILE = 72         // atalhos (e largura das colunas)
+        private const val TILE_GAP = 16     // espaço entre atalhos
+        private const val CORNER = 48       // botões dos cantos
+        private const val VOL = 48          // botões de volume
+        private const val SKIP = 56         // anterior / próxima
+        private const val PLAY = 72         // play / pausa
+        private const val CONTROL_GAP = 28  // espaço entre os controles
 
         private const val REQ_PICK = 100
         private const val REQ_PERMS = 1

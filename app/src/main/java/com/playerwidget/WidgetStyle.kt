@@ -30,7 +30,20 @@ data class WidgetStyle(
     val visualizerColor: Int = 0xFFFFA000.toInt(),
     val showVisualizer: Boolean = true,
     val fullscreen: Boolean = true,
-    val bassBoost: Int = 0           // 0..100 %
+    val bassBoost: Int = 0,          // 0..100 %
+    // Tema "Linha" do launcher (chaves novas, para começar com o visual novo)
+    val showClock: Boolean = true,
+    val showDate: Boolean = true,
+    val lClock: Int = 0xFFF2F2F2.toInt(),
+    val lDate: Int = 0xFF8A8F98.toInt(),
+    val lSpeed: Int = 0xFFF2F2F2.toInt(),
+    val lUnit: Int = 0xFFFFB020.toInt(),
+    val lText: Int = 0xFFF2F2F2.toInt(),
+    val lIcons: Int = 0xFFF2F2F2.toInt(),
+    val lTiles: Int = 0xFF111214.toInt(),
+    val lPlay: Int = 0xFFFFB020.toInt(),
+    val lPlayIcon: Int = 0xFF000000.toInt(),
+    val lVisualizer: Int = 0xFFFFB020.toInt()
 )
 
 object StyleStore {
@@ -64,7 +77,19 @@ object StyleStore {
             visualizerColor = p.getInt("visualizerColor", d.visualizerColor),
             showVisualizer = p.getBoolean("showVisualizer", d.showVisualizer),
             fullscreen = p.getBoolean("fullscreen", d.fullscreen),
-            bassBoost = p.getInt("bassBoost", d.bassBoost)
+            bassBoost = p.getInt("bassBoost", d.bassBoost),
+            showClock = p.getBoolean("showClock", d.showClock),
+            showDate = p.getBoolean("showDate", d.showDate),
+            lClock = p.getInt("lClock", d.lClock),
+            lDate = p.getInt("lDate", d.lDate),
+            lSpeed = p.getInt("lSpeed", d.lSpeed),
+            lUnit = p.getInt("lUnit", d.lUnit),
+            lText = p.getInt("lText", d.lText),
+            lIcons = p.getInt("lIcons", d.lIcons),
+            lTiles = p.getInt("lTiles", d.lTiles),
+            lPlay = p.getInt("lPlay", d.lPlay),
+            lPlayIcon = p.getInt("lPlayIcon", d.lPlayIcon),
+            lVisualizer = p.getInt("lVisualizer", d.lVisualizer)
         )
     }
 
@@ -95,6 +120,18 @@ object StyleStore {
             .putBoolean("showVisualizer", s.showVisualizer)
             .putBoolean("fullscreen", s.fullscreen)
             .putInt("bassBoost", s.bassBoost)
+            .putBoolean("showClock", s.showClock)
+            .putBoolean("showDate", s.showDate)
+            .putInt("lClock", s.lClock)
+            .putInt("lDate", s.lDate)
+            .putInt("lSpeed", s.lSpeed)
+            .putInt("lUnit", s.lUnit)
+            .putInt("lText", s.lText)
+            .putInt("lIcons", s.lIcons)
+            .putInt("lTiles", s.lTiles)
+            .putInt("lPlay", s.lPlay)
+            .putInt("lPlayIcon", s.lPlayIcon)
+            .putInt("lVisualizer", s.lVisualizer)
             .apply()
     }
 }
